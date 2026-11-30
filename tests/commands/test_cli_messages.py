@@ -58,3 +58,11 @@ class TestCliMessages(unittest.TestCase):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn(f"Created {os.path.join(self.tempdir, 'samples.tsv')}", result.output)
         self.assertIn(f"Created {os.path.join(self.tempdir, 'units.tsv')}", result.output)
+
+    def test_create_input_files_data_json_without_data_columns_fails(self):
+        result = self.invoke("create-input-files", "-d", INTEGRATION, "-o", self.tempdir, "-p", "Illumina",
+                             "-s", r"([A-Za-z0-9]+_testing[0-9])_", "-n", "_R([12])", "--nreads", "10", "--every", "1",
+                             "--data-json", os.path.join(INTEGRATION, "samples_and_settings.json"))
+        self.assertNotEqual(result.exit_code, 0, result.output)
+        self.assertNotIn("Created", result.output)
+        self.assertFalse(os.path.exists(os.path.join(self.tempdir, "samples.tsv")))

@@ -462,6 +462,7 @@ class CreateInputFiles(object):
                                                    data_columns['samples']))
         elif self.data_json or self.data_columns:
             log.error("Both --data-json and --data-columns need to be specified at the same time, not only one of them.")
+            exit(1)
         for d in self.directory:
             # units.tsv is written to --outdir, so input paths must not depend on the current directory
             d = os.path.abspath(d)
@@ -798,6 +799,7 @@ class CreateLongReadInputFiles(object):
         elif self.data_json or self.data_columns:
             log.error("Both --data-json and --data-columns need to be "
                       "specified at the same time, not only one of them.")
+            exit(1)
 
         # --data-columns "units" entries are resolved per BAM file. "type", "platform" and "adapter"
         # replace the command line values, every other entry becomes an extra column.
@@ -904,8 +906,8 @@ class CreateLongReadInputFiles(object):
         else:
             cols_to_check = ["sample", "type", "platform", "machine",
                              "processing_unit", "barcode"]
-        if units_df[cols_to_check].duplicated().sum() > 1:
-            log.warning("The RG information is the same in multiple BAM files."
+        if units_df[cols_to_check].duplicated().any():
+            log.warning("The RG information is the same in multiple BAM files. "
                         "Consider merging bam files with the same read groups")
 
         samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)

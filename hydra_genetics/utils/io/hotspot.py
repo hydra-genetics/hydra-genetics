@@ -1,7 +1,6 @@
 # vim: syntax=python tabstop=4 expandtab
 # coding: utf-8
 
-import codecs
 from collections import OrderedDict
 import gzip
 import re
@@ -16,15 +15,12 @@ class Reader(object):
         super().__init__()
 
         if not filename:
-            raise Exception("A filepath needs to be specified: %" % filepath)
+            raise ValueError("A filepath needs to be specified: %r" % filename)
 
-        if compressed:
-            self._reader = codecs.getreader(encoding)(self._reader)
-        else:
-            if compressed is None:
-                compressed = filename.endswith('.gz')
+        if compressed is None:
+            compressed = filename.endswith('.gz')
 
-        self._reader = open(filename, 'rb' if compressed else 'rt')
+        self._reader = gzip.open(filename, 'rt', encoding=encoding) if compressed else open(filename, 'rt')
         self.filename = filename
 
         self._separator = '\t'
@@ -38,8 +34,9 @@ class Reader(object):
         self.mapper = dict()
 
     def __del__(self):
-        if self._reader and not self._reader.closed:
-            self._reader.close()
+        reader = getattr(self, '_reader', None)
+        if reader and not reader.closed:
+            reader.close()
 
     def _parse_header(self):
         line = next(self.reader)

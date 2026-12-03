@@ -110,6 +110,15 @@ class TestModels(unittest.TestCase):
                     "p.V773",
                     ReportClass["region_all"], "-", "e20", "NM_004448")
 
+        with self.assertRaises(ValueError):
+            Hotspot("NC_000017.10",
+                    37880990,
+                    37880990,
+                    "ERBB2",
+                    "c.123",
+                    "p.V773",
+                    "not_a_report_class", "-", "exon20", "NM_004448")
+
     def test_mapping_creation(self):
         from hydra_genetics.utils.io.chr import ChrTranslater
         translater = ChrTranslater(os.path.join(self.tempdir, "mapping"))

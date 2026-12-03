@@ -1,6 +1,7 @@
 # vim: syntax=python tabstop=4 expandtab
 # coding: utf-8
 
+import gzip
 import logging
 import os
 import shutil
@@ -118,6 +119,36 @@ class TestHotspots(unittest.TestCase):
 
         with self.assertRaises(StopIteration):
             reader.next()
+
+    def _gzip_fixture(self, name):
+        path = os.path.join(self.tempdir, name)
+        with open(os.path.join(self.tempdir, "hotspot"), 'rb') as source, gzip.open(path, 'wb') as target:
+            shutil.copyfileobj(source, target)
+        return path
+
+    def _records(self, reader):
+        return [(r.CHROMOSOME, r.START, r.END, r.GENE, r.REPORT) for r in reader]
+
+    def test_gzipped_file(self):
+        from hydra_genetics.utils.io.hotspot import Reader
+        expected = self._records(Reader(os.path.join(self.tempdir, "hotspot")))
+
+        reader = Reader(self._gzip_fixture("hotspot.tsv.gz"))
+        self.assertEqual(0, reader.header["CHR"])
+        self.assertEqual(9, reader.header["ACCESSION_NUMBER"])
+        self.assertEqual(expected, self._records(reader))
+
+    def test_gzipped_file_compressed_flag(self):
+        from hydra_genetics.utils.io.hotspot import Reader
+        expected = self._records(Reader(os.path.join(self.tempdir, "hotspot")))
+
+        reader = Reader(self._gzip_fixture("hotspot_no_suffix"), compressed=True)
+        self.assertEqual(expected, self._records(reader))
+
+    def test_missing_filename(self):
+        from hydra_genetics.utils.io.hotspot import Reader
+        with self.assertRaisesRegex(ValueError, "A filepath needs to be specified"):
+            Reader("")
 
 
 if __name__ == '__main__':

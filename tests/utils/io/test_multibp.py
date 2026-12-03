@@ -7,6 +7,8 @@ import shutil
 import tempfile
 import unittest
 
+import pytest
+
 ROWS = [
     "chr7\t140453135\t140453136\tCA\tTT\tBRAF\tc.1798_1799delGTinsAA\tp.V600K\tNM_004333.4\n",
     "chr12\t25398280\t25398281\tCC\tAA\tKRAS\tc.34_35delGGinsTT\tp.G12F\tNM_004985.3\n",
@@ -54,6 +56,37 @@ class TestMultiBpReader(unittest.TestCase):
         from hydra_genetics.utils.io.multibp import Reader
         with self.assertRaisesRegex(ValueError, "A filepath needs to be specified"):
             Reader("")
+
+
+NON_ASCII_MULTIBP = "chr7\t140453135\t140453136\tCA\tTT\tBRAF\tc.1798_1799delGTinsAA\tp.V600K µ\tNM_004333.4\n"
+
+
+def _write_plain_and_gzip(tmp_path, content):
+    plain = tmp_path / "multibp.tsv"
+    plain.write_text(content, encoding="utf-8")
+    gzipped = tmp_path / "multibp.tsv.gz"
+    with gzip.open(str(gzipped), "wt", encoding="utf-8") as handle:
+        handle.write(content)
+    return str(plain), str(gzipped)
+
+
+def test_non_ascii_plain_and_gzip_give_same_records(tmp_path):
+    from hydra_genetics.utils.io.multibp import Reader
+    plain, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_MULTIBP)
+
+    def records(path):
+        return [(r.CHROMOSOME, r.START, r.STOP, r.REFERENCE, r.VARIANT, r.GENE, r.CDS_CHANGE, r.AA_CHANGE, r.TRANSCRIPT)
+                for r in Reader(path)]
+
+    assert records(plain) == records(gzipped)
+    assert records(gzipped)[0][7] == "p.V600K µ"
+
+
+def test_explicit_ascii_encoding_is_respected(tmp_path):
+    from hydra_genetics.utils.io.multibp import Reader
+    _, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_MULTIBP)
+    with pytest.raises(UnicodeDecodeError):
+        list(Reader(gzipped, encoding="ascii"))
 
 
 if __name__ == '__main__':

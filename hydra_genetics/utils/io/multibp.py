@@ -8,7 +8,7 @@ from hydra_genetics.utils.models.hotspot import MultiBpVariant
 
 
 class Reader(object):
-    def __init__(self, filename, compressed=None, encoding='ascii'):
+    def __init__(self, filename, compressed=None, encoding='utf-8'):
         super().__init__()
 
         if not filename:
@@ -17,7 +17,7 @@ class Reader(object):
         if compressed is None:
             compressed = filename.endswith('.gz')
 
-        self._reader = gzip.open(filename, 'rt', encoding=encoding) if compressed else open(filename, 'rt')
+        self._reader = gzip.open(filename, 'rt', encoding=encoding) if compressed else open(filename, 'rt', encoding=encoding)
         self.filename = filename
 
         self.reader = (line.rstrip() for line in self._reader)

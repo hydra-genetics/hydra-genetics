@@ -8,6 +8,8 @@ import shutil
 import tempfile
 import unittest
 
+import pytest
+
 logger = logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 
@@ -149,6 +151,39 @@ class TestHotspots(unittest.TestCase):
         from hydra_genetics.utils.io.hotspot import Reader
         with self.assertRaisesRegex(ValueError, "A filepath needs to be specified"):
             Reader("")
+
+
+NON_ASCII_HOTSPOT = (
+    "#Chr\tStart\tEnd\tGene\tCDS_mutation_syntax\tAA_mutation_syntax\tReport\tcomment\tExon\tAccession_number\n"
+    "NC_000001.10\t115252202\t115252202\tNRAS\tc.C438\tp.A146\thotspot\t5 µl input\texon4\tNM_002524\n"
+)
+
+
+def _write_plain_and_gzip(tmp_path, content):
+    plain = tmp_path / "hotspot.tsv"
+    plain.write_text(content, encoding="utf-8")
+    gzipped = tmp_path / "hotspot.tsv.gz"
+    with gzip.open(str(gzipped), "wt", encoding="utf-8") as handle:
+        handle.write(content)
+    return str(plain), str(gzipped)
+
+
+def test_non_ascii_plain_and_gzip_give_same_records(tmp_path):
+    from hydra_genetics.utils.io.hotspot import Reader
+    plain, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_HOTSPOT)
+
+    def records(path):
+        return [(r.CHROMOSOME, r.START, r.END, r.GENE, r.REPORT, r.COMMENT) for r in Reader(path)]
+
+    assert records(plain) == records(gzipped)
+    assert records(gzipped)[0][-1] == "5 µl input"
+
+
+def test_explicit_ascii_encoding_is_respected(tmp_path):
+    from hydra_genetics.utils.io.hotspot import Reader
+    _, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_HOTSPOT)
+    with pytest.raises(UnicodeDecodeError):
+        list(Reader(gzipped, encoding="ascii"))
 
 
 if __name__ == '__main__':

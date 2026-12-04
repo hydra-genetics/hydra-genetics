@@ -1,22 +1,9 @@
 import pysam
-from pysam import VariantFile
 import re
-import statistics
 import warnings
 import logging
 
 from hydra_genetics.utils.models.hotspot import ReportClass
-
-
-def add_contigs_to_header(input_name, output_name, contig_file, assembly):
-    from src.lib.data.files.reference import InfoImporter
-    info = InfoImporter(contig_file)
-    input_vcf = VariantFile(input_name, 'r')
-    for key in info:
-        input_vcf.header.contigs.add(key, length=info[key]['length'], assembly=assembly)
-    output_vcf = VariantFile(output_name, 'w', header=input_vcf.header)
-    for record in input_vcf:
-        output_vcf.write(record)
 
 
 def format_report_type(hotspot):
@@ -54,16 +41,6 @@ def get_annotation_data_vep(field_dict, transcript_dict=None):
             return None
         return data
     return extractor
-
-
-def get_depth(gvcf_file, sample, chr, start, stop, depth_flag='DP'):
-    depth = [r.samples[sample][depth_flag] for r in gvcf_file.fetch(chr, start, stop)]
-    if len(depth) > 1:
-        return statistics.mean(depth)
-    elif len(depth) == 1:
-        return depth[0]
-    else:
-        return 0
 
 
 def regex_extract(value, regex):
@@ -140,9 +117,3 @@ def clinical_flagged(variant):
             return "Yes"
         else:
             return "No"
-
-
-def get_vaf(variant, sample):
-    if isinstance(variant, pysam.VariantRecord):
-        depth, ref, var = get_depth(variant, sample)
-        return int(var)/(int(depth))

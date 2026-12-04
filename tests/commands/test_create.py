@@ -60,6 +60,18 @@ class TestCreateInputFiles(unittest.TestCase):
         finally:
             os.chdir(original_cwd)
 
+    def test_init_data_json_and_data_columns_must_be_given_together(self):
+        both = {"data_json": os.path.join(self.src_fastq_dir, "samples_and_settings.json"),
+                "data_columns": os.path.join(self.src_fastq_dir, "columns_added_to_tsv_files.json")}
+        for missing in ["data_json", "data_columns"]:
+            with self.subTest(missing=missing):
+                kwargs = {key: value for key, value in both.items() if key != missing}
+                with self.assertLogs("hydra_genetics.commands.create", level="ERROR"):
+                    with self.assertRaises(SystemExit) as cm:
+                        self._run(**kwargs)
+                self.assertNotEqual(cm.exception.code, 0)
+                self.assertFalse(os.path.exists(os.path.join(self.out_dir, "samples.tsv")))
+
     def test_init_without_min_file_size_keeps_all_samples(self):
         self._run()
         samples_df = pd.read_csv(os.path.join(self.out_dir, "samples.tsv"), sep="\t")

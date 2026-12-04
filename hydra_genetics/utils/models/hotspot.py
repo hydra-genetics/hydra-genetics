@@ -109,7 +109,7 @@ class Hotspot(object):
             raise ValueError("Incorrect aa syntax: %s! Should start with \"p.\" or set to \"-\" if empty." %
                              self.AA_MUTATION_SYNTAX)
 
-        if self.REPORT in ReportClass.__members__:
+        if not isinstance(self.REPORT, ReportClass):
             raise ValueError("report value (%s) not found in  Enum class %s!" % (self.REPORT, list(ReportClass)))
 
         if not _exon_intron_pattern.match(self.EXON):

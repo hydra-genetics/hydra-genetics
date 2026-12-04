@@ -293,6 +293,38 @@ class TestCreateLongReadInputFiles(unittest.TestCase):
             json.dump({"units": ["samples.{SAMPLE}.settings." + column for column in unit_columns]}, fh)
         return {"data_json": data_json, "data_columns": data_columns}
 
+    def test_init_data_json_and_data_columns_must_be_given_together(self):
+        both = self._data_json_args({"HG004": {"type": "T"}}, ["type:N"])
+        for missing in ["data_json", "data_columns"]:
+            with self.subTest(missing=missing):
+                kwargs = {key: value for key, value in both.items() if key != missing}
+                with self.assertLogs("hydra_genetics.commands.create", level="ERROR"):
+                    with self.assertRaises(SystemExit) as cm:
+                        CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir,
+                                                 platform="PACBIO", **kwargs).init()
+                self.assertNotEqual(cm.exception.code, 0)
+                self.assertFalse(os.path.exists(os.path.join(self.out_dir, "samples.tsv")))
+
+    def _init_logs(self, bam_dir):
+        """Run init() on bam_dir and return every log line at INFO or above."""
+        with self.assertLogs("hydra_genetics.commands.create", level="INFO") as logs:
+            CreateLongReadInputFiles(directory=[bam_dir], outdir=self.out_dir, platform="PACBIO", force=True).init()
+        return logs.output
+
+    def test_init_warns_on_a_single_pair_of_bams_with_same_read_group(self):
+        os.makedirs(os.path.join(self.test_dir, "dup_rg"))
+        for name in ["a.bam", "b.bam"]:
+            self._write_bam({"ID": "x", "PL": "PACBIO", "PU": "cell1", "SM": "S1"}, name=os.path.join("dup_rg", name))
+        self.assertTrue(any("RG information is the same" in line for line in self._init_logs(
+            os.path.join(self.test_dir, "dup_rg"))))
+
+    def test_init_no_read_group_warning_for_distinct_bams(self):
+        os.makedirs(os.path.join(self.test_dir, "distinct_rg"))
+        for name, pu in [("a.bam", "cell1"), ("b.bam", "cell2")]:
+            self._write_bam({"ID": "x", "PL": "PACBIO", "PU": pu, "SM": "S1"}, name=os.path.join("distinct_rg", name))
+        self.assertFalse(any("RG information is the same" in line for line in self._init_logs(
+            os.path.join(self.test_dir, "distinct_rg"))))
+
     def test_init_pacbio_data_json_units_columns(self):
         bam_dir = os.path.join(self.test_dir, "pacbio_data_json")
         os.makedirs(bam_dir)

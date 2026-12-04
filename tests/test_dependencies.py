@@ -20,10 +20,6 @@ TEMPLATES = {os.path.join(PACKAGE, "pipeline-template"), os.path.join(PACKAGE, "
 # that depends on PyYAML, which provides the yaml module.
 IMPORT_TO_DISTRIBUTION = {"yaml": "pyaml", "git": "gitpython"}
 
-# Imports that no distribution provides. add_contigs_to_header in utils/io/utils.py imports src.lib.data.files.reference,
-# a module that is not in this repository (the function is unused). Remove this when that is cleaned up.
-UNRESOLVABLE_IMPORTS = {"src"}
-
 
 def python_files():
     for directory, subdirectories, files in os.walk(PACKAGE):
@@ -58,7 +54,7 @@ class TestDeclaredDependencies(unittest.TestCase):
         undeclared = {}
         for path in python_files():
             for module in imported_modules(path):
-                if module in sys.stdlib_module_names or module == "hydra_genetics" or module in UNRESOLVABLE_IMPORTS:
+                if module in sys.stdlib_module_names or module == "hydra_genetics":
                     continue
                 distribution = canonicalize_name(IMPORT_TO_DISTRIBUTION.get(module, module))
                 if distribution not in declared:

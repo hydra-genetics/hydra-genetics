@@ -74,19 +74,29 @@ def test_non_ascii_plain_and_gzip_give_same_records(tmp_path):
     from hydra_genetics.utils.io.multibp import Reader
     plain, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_MULTIBP)
 
-    def records(path):
+    def records(path, **kwargs):
         return [(r.CHROMOSOME, r.START, r.STOP, r.REFERENCE, r.VARIANT, r.GENE, r.CDS_CHANGE, r.AA_CHANGE, r.TRANSCRIPT)
-                for r in Reader(path)]
+                for r in Reader(path, **kwargs)]
 
     assert records(plain) == records(gzipped)
-    assert records(gzipped)[0][7] == "p.V600K µ"
+    assert records(plain, encoding="utf-8") == records(gzipped, encoding="utf-8")
+    assert records(gzipped, encoding="utf-8")[0][7] == "p.V600K µ"
+
+
+def test_plain_file_default_encoding_matches_open(tmp_path):
+    # Without an explicit encoding, plain files decode as open() does (the locale's encoding), as before #471.
+    from hydra_genetics.utils.io.multibp import Reader
+    plain, _ = _write_plain_and_gzip(tmp_path, NON_ASCII_MULTIBP)
+    with open(plain) as handle:
+        expected = handle.read().split("\t")[7]
+    assert next(Reader(plain)).AA_CHANGE == expected
 
 
 def test_explicit_ascii_encoding_is_respected(tmp_path):
     from hydra_genetics.utils.io.multibp import Reader
-    _, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_MULTIBP)
-    with pytest.raises(UnicodeDecodeError):
-        list(Reader(gzipped, encoding="ascii"))
+    for path in _write_plain_and_gzip(tmp_path, NON_ASCII_MULTIBP):
+        with pytest.raises(UnicodeDecodeError):
+            list(Reader(path, encoding="ascii"))
 
 
 if __name__ == '__main__':

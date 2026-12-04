@@ -8,7 +8,7 @@ from hydra_genetics.utils.models.hotspot import MultiBpVariant
 
 
 class Reader(object):
-    def __init__(self, filename, compressed=None, encoding='utf-8'):
+    def __init__(self, filename, compressed=None, encoding=None):
         super().__init__()
 
         if not filename:

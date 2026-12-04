@@ -11,7 +11,7 @@ from hydra_genetics.utils.models.hotspot import ReportClass
 
 class Reader(object):
 
-    def __init__(self, filename, compressed=None, strict_whitespace=False, encoding='utf-8'):
+    def __init__(self, filename, compressed=None, strict_whitespace=False, encoding=None):
         super().__init__()
 
         if not filename:

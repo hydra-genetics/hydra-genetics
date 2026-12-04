@@ -172,18 +172,28 @@ def test_non_ascii_plain_and_gzip_give_same_records(tmp_path):
     from hydra_genetics.utils.io.hotspot import Reader
     plain, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_HOTSPOT)
 
-    def records(path):
-        return [(r.CHROMOSOME, r.START, r.END, r.GENE, r.REPORT, r.COMMENT) for r in Reader(path)]
+    def records(path, **kwargs):
+        return [(r.CHROMOSOME, r.START, r.END, r.GENE, r.REPORT, r.COMMENT) for r in Reader(path, **kwargs)]
 
     assert records(plain) == records(gzipped)
-    assert records(gzipped)[0][-1] == "5 µl input"
+    assert records(plain, encoding="utf-8") == records(gzipped, encoding="utf-8")
+    assert records(gzipped, encoding="utf-8")[0][-1] == "5 µl input"
+
+
+def test_plain_file_default_encoding_matches_open(tmp_path):
+    # Without an explicit encoding, plain files decode as open() does (the locale's encoding), as before #471.
+    from hydra_genetics.utils.io.hotspot import Reader
+    plain, _ = _write_plain_and_gzip(tmp_path, NON_ASCII_HOTSPOT)
+    with open(plain) as handle:
+        expected = handle.read().splitlines()[1].split("\t")[7]
+    assert next(Reader(plain)).COMMENT == expected
 
 
 def test_explicit_ascii_encoding_is_respected(tmp_path):
     from hydra_genetics.utils.io.hotspot import Reader
-    _, gzipped = _write_plain_and_gzip(tmp_path, NON_ASCII_HOTSPOT)
-    with pytest.raises(UnicodeDecodeError):
-        list(Reader(gzipped, encoding="ascii"))
+    for path in _write_plain_and_gzip(tmp_path, NON_ASCII_HOTSPOT):
+        with pytest.raises(UnicodeDecodeError):
+            list(Reader(path, encoding="ascii"))
 
 
 if __name__ == '__main__':

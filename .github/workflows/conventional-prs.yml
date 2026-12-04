@@ -1,5 +1,12 @@
 name: PR
 on:
+  # TEMP: test the bumped action on this PR; remove before merge
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - edited
+      - synchronize
   pull_request_target:
     types:
       - opened

@@ -1,24 +1,23 @@
 # vim: syntax=python tabstop=4 expandtab
 # coding: utf-8
 
+import gzip
 import re
 
 from hydra_genetics.utils.models.hotspot import MultiBpVariant
 
 
 class Reader(object):
-    def __init__(self, filename, compressed=None, encoding='ascii'):
+    def __init__(self, filename, compressed=None, encoding=None):
         super().__init__()
 
         if not filename:
-            raise Exception("A filepath needs to be specified: %" % filepath)
+            raise ValueError("A filepath needs to be specified: %r" % filename)
 
-        if compressed:
-            self._reader = codecs.getreader(encoding)(self._reader)
-        else:
-            if compressed is None:
-                compressed = filename.endswith('.gz')
-        self._reader = open(filename, 'rb' if compressed else 'rt')
+        if compressed is None:
+            compressed = filename.endswith('.gz')
+
+        self._reader = gzip.open(filename, 'rt', encoding=encoding) if compressed else open(filename, 'rt', encoding=encoding)
         self.filename = filename
 
         self.reader = (line.rstrip() for line in self._reader)
@@ -26,8 +25,9 @@ class Reader(object):
         self._row_pattern = re.compile("\t")
 
     def __del__(self):
-        if self._reader and not self._reader.closed:
-            self._reader.close()
+        reader = getattr(self, '_reader', None)
+        if reader and not reader.closed:
+            reader.close()
 
     def __iter__(self):
         return self

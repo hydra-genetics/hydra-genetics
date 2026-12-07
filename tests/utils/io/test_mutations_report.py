@@ -978,6 +978,130 @@ class TestWp1Reports(unittest.TestCase):
             self.assertEqual(result[33].rstrip(), "sample1	NC_000002.11	29445282	29445282	G	A	4-other	520	284	3	yes	ok	ALK	NM_004304.4	-	protein_coding	splice_region_variant&intron_variant	vardict	-	-	-")  # noqa
             self.assertEqual(result[34].rstrip(), "sample1	NC_000016.11	81954789	81954789	C	G	4-other	1144	442	349	yes	ok	SEPT	NM_002661.3	-	protein_coding	intron_variant	vardict,mutect2	-	-	-")  # noqa
 
+    def _write_test_vcf(self, filename, csq_format, records):
+        vcf_path = os.path.join(self.tempdir, filename)
+        with open(vcf_path, "w", encoding="ascii") as vcf:
+            vcf.write("##fileformat=VCFv4.2\n")
+            vcf.write("##contig=<ID=chr2,length=243199373>\n")
+            vcf.write('##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence annotations from Ensembl VEP. Format: ' + csq_format + '">\n')  # noqa
+            vcf.write('##INFO=<ID=CALLERS,Number=.,Type=String,Description="Individual caller support">\n')
+            vcf.write('##INFO=<ID=DP,Number=1,Type=Integer,Description="Total Depth">\n')
+            vcf.write('##FORMAT=<ID=AD,Number=.,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed">\n')  # noqa
+            vcf.write('##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele Frequency">\n')
+            vcf.write('##FORMAT=<ID=ALD,Number=2,Type=Integer,Description="Variant forward, reverse reads">\n')
+            vcf.write('##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Total Depth">\n')
+            vcf.write('##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n')
+            vcf.write('##FORMAT=<ID=RD,Number=2,Type=Integer,Description="Reference forward, reverse reads">\n')
+            vcf.write('##FORMAT=<ID=VD,Number=1,Type=Integer,Description="Variant Depth">\n')
+            vcf.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample1\n")
+            for record in records:
+                vcf.write(record + "\n")
+        tabix_index(vcf_path, preset="vcf")
+        return vcf_path + ".gz"
+
+    def test_variant_without_csq_annotation_is_reported(self):
+        from hydra_genetics.utils.io.hotspot_report import generate_hotspot_report
+        levels = [(300, "ok", "yes"), (30, "low", "yes"), (0, "low", "not analyzable")]
+
+        csq_format = "Allele|Consequence|IMPACT|SYMBOL|Gene|Feature_type|Feature|BIOTYPE"
+        # chr2 29445282 G>A without any CSQ annotation in the INFO field
+        no_csq_record = "chr2\t29445282\t.\tG\tA\t45\tPASS\tCALLERS=vardict;DP=288\tGT:DP:VD:AD:AF:RD:ALD\t0/1:288:3:284,3:0.0104:166,118:2,1"  # noqa
+        vcf_no_csq = self._write_test_vcf("vcf_no_csq.vcf", csq_format, [no_csq_record])
+
+        report = os.path.join(self.tempdir, "no_csq.report")
+        with self.assertLogs(level="WARNING") as log_context:
+            generate_hotspot_report("sample1",
+                                    report,
+                                    levels,
+                                    self.hotspot,
+                                    vcf_no_csq,
+                                    self.gvcf + ".gz",
+                                    self.reference)
+        self.assertTrue(any("29445282" in output and "CSQ" in output for output in log_context.output))
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3"
+            self.assertEqual(result.count(expected_row), 1)
+
+        # With vep columns the annotation values must be "-" for the variant
+        # and the report generation must not fail
+        report = os.path.join(self.tempdir, "no_csq_columns.report")
+        generate_hotspot_report("sample1",
+                                report,
+                                levels,
+                                self.hotspot,
+                                vcf_no_csq,
+                                self.gvcf + ".gz",
+                                self.reference,
+                                None,
+                                "tests/utils/files/report_columns_vep.yaml")
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3\tyes\tok\t-\t-\t-\tvardict\t-"  # noqa
+            self.assertEqual(result.count(expected_row), 1)
+
+    def test_variant_only_in_wo_pick_is_reported(self):
+        from hydra_genetics.utils.io.hotspot_report import generate_hotspot_report
+        levels = [(300, "ok", "yes"), (30, "low", "yes"), (0, "low", "not analyzable")]
+
+        csq_format = "Allele|Consequence|IMPACT|SYMBOL|Gene|Feature_type|Feature|BIOTYPE"
+        csq_record = "chr2\t29445271\t.\tG\tA\t72\tPASS\tCALLERS=vardict;DP=363;CSQ=A|synonymous_variant|LOW|ALK|238|Transcript|NM_004304.4|protein_coding\tGT:DP:VD:AD:AF:RD:ALD\t0/1:363:4:359,4:0.011:204,155:2,2"  # noqa
+        no_csq_record = "chr2\t29445282\t.\tG\tA\t45\tPASS\tCALLERS=vardict;DP=288\tGT:DP:VD:AD:AF:RD:ALD\t0/1:288:3:284,3:0.0104:166,118:2,1"  # noqa
+        vcf_pick = self._write_test_vcf("vcf_pick.vcf", csq_format, [csq_record])
+        vcf_wo_pick = self._write_test_vcf("vcf_wo_pick_extra.vcf", csq_format, [csq_record, no_csq_record])
+
+        report = os.path.join(self.tempdir, "wo_pick_extra.report")
+        with self.assertLogs(level="WARNING") as log_context:
+            generate_hotspot_report("sample1",
+                                    report,
+                                    levels,
+                                    self.hotspot,
+                                    vcf_pick,
+                                    self.gvcf + ".gz",
+                                    self.reference,
+                                    vcf_wo_pick)
+        self.assertTrue(any("29445282" in output and "CSQ" in output for output in log_context.output))
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            self.assertEqual(result.count("sample1\tNC_000002.11\t29445271\t29445271\tG\tA\t1-hotspot\t620\t359\t4"), 1)
+            self.assertEqual(result.count("sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3"), 1)
+
+    def test_vep_last_field_in_format_can_be_used(self):
+        from hydra_genetics.utils.io.hotspot_report import generate_hotspot_report
+        levels = [(300, "ok", "yes"), (30, "low", "yes"), (0, "low", "not analyzable")]
+
+        # MOTIF_SCORE_CHANGE is the last field of the CSQ format, as in real VEP output
+        csq_format = "Allele|Consequence|SYMBOL|Feature|MOTIF_SCORE_CHANGE"
+        csq_record = "chr2\t29445282\t.\tG\tA\t45\tPASS\tCALLERS=vardict;DP=288;CSQ=A|synonymous_variant|ALK|NM_004304.4|0.123\tGT:DP:VD:AD:AF:RD:ALD\t0/1:288:3:284,3:0.0104:166,118:2,1"  # noqa
+        vcf_last_field = self._write_test_vcf("vcf_last_field.vcf", csq_format, [csq_record])
+
+        columns_yaml = os.path.join(self.tempdir, "report_columns_last_field.yaml")
+        with open(columns_yaml, "w") as columns_file:
+            columns_file.write("columns:\n")
+            columns_file.write("    Motif_score_change:\n")
+            columns_file.write("        from: 'vep'\n")
+            columns_file.write("        field: 'MOTIF_SCORE_CHANGE'\n")
+
+        report = os.path.join(self.tempdir, "last_field.report")
+        generate_hotspot_report("sample1",
+                                report,
+                                levels,
+                                self.hotspot,
+                                vcf_last_field,
+                                self.gvcf + ".gz",
+                                self.reference,
+                                None,
+                                columns_yaml)
+        with open(report, 'r') as report_result:
+            head = report_result.readline()
+            self.assertEqual(head.rstrip(), "\t".join(["sample", "chr", "start", "stop", "ref", "alt", "report", 'gvcf_depth', "ref_depth", "alt_depth", 'Motif_score_change']))  # noqa
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3\t0.123"
+            self.assertEqual(result.count(expected_row), 1)
+
 
 if __name__ == '__main__':
     import logging

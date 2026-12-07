@@ -84,7 +84,7 @@ def generate_hotspot_report(sample,
             raise Exception("Multiple allele found: " + str(variant.alts))
         variant_key = f"{variant.chrom}_{variant.start}_{variant.stop}_{variant.ref}_{','.join(variant.alts)}"
         variant_key_hotspot = f"{chr_translater.get_nc_value(variant.chrom)}-{variant.start // 1000000}"
-        if variant_key not in transcript_dict:
+        if 'CSQ' not in variant.info:
             log.warning("No CSQ annotation found for variant {}:{} {}>{}, the variant will be reported without annotation".format(
                 variant.chrom, variant.pos, variant.ref, ",".join(variant.alts)))
         added = False
@@ -239,6 +239,10 @@ def generate_hotspot_report(sample,
     report_header = sorted(report_header, key=lambda tup: tup[0])
 
     log.info("Process vcf header: {}".format(vcf_file))
+
+    def annotation_extractor(var, field):
+        return None
+
     for record in variants.header.records:
         if record.type == "INFO":
             if record['ID'] == "CSQ":

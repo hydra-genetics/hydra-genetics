@@ -29,7 +29,12 @@ dependencies = [
     "click>=8,<9",
     "jinja2==3.0.1",
     "rich==10.9.0",
-    "snakemake",
+    # pipelines created by hydra-genetics 4.x run on snakemake 7, see DEFAULT_MIN_SNAKEMAKE_VERSION in commands/create.py
+    "snakemake>=7.8.0,<8",
+    # snakemake 7 calls pulp.list_solvers, which pulp 2.8 removed
+    "pulp<2.8",
+    # snakemake 7 imports pkg_resources, which setuptools 82 removed (81 warns and recommends <81)
+    "setuptools<81",
     "pysam",
     "gitpython",
     "pyaml",

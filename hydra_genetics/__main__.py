@@ -14,7 +14,7 @@ from hydra_genetics.commands.create import (
     RuleCreate,
     CreateInputFiles,
     CreateLongReadInputFiles,
-    next_major_version,
+    check_min_snakemake_version,
     _output_path,
 )
 import rich.console
@@ -100,7 +100,7 @@ def validate_wf_name_prompt(ctx, opts, value):
 def validate_min_snakemake_version(ctx, opts, value):
     """Reject a min snakemake version that can not be written to the pipeline requirements"""
     try:
-        next_major_version(value)
+        check_min_snakemake_version(value)
     except ValueError as e:
         raise click.BadParameter(str(e))
     return value
@@ -134,7 +134,8 @@ def validate_rule_name_prompt(ctx, opts, value):
     type=str,
     default=DEFAULT_MIN_SNAKEMAKE_VERSION,
     callback=validate_min_snakemake_version,
-    help="Min snakemake version, the pipeline will require snakemake >= this version and < the next major version",
+    help="Min snakemake version, the pipeline will require snakemake >= this version and < the next major version. "
+    f"Must have the same major version as the default {DEFAULT_MIN_SNAKEMAKE_VERSION}",
 )
 @click.option("-g", "--git-user", prompt=True, required=True, help="User name of main git user(s)")
 @click.option("--no-git", is_flag=True, default=False, help="Do not create git repo")

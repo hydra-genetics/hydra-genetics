@@ -16,7 +16,7 @@ hydra-genetics create-pipeline -n new_pipeline_name -d "solid cancer" -a "Your N
 | -a, --author TEXT | Name of the main author(s) [required] |
 | -e, --email TEXT | E-mail(s) of the main author(s) [required] |
 | --version TEXT | The initial version number to use |
-| --min-snakemake-version TEXT | Min snakemake version |
+| --min-snakemake-version TEXT | Min snakemake version, the pipeline requires snakemake >= this version and < the next major version. Must be a snakemake 7 version (default: 7.8.0) |
 | -g, --git-user TEXT | User name of main git user(s) [required] |
 | --no-git | Do not create git repo |
 | -f, --force | Overwrite output directory if it already exists |

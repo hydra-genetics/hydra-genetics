@@ -43,6 +43,30 @@ def next_major_version(version):
     return str(int(version.split(".")[0]) + 1)
 
 
+def check_min_snakemake_version(version):
+    """
+    Return the next major version of a min snakemake version for a new pipeline, ex 7.8.0 -> 8
+
+    The pipeline's requirements.txt pins snakemake to [version, next major version), so the major version has to be
+    the one hydra-genetics itself depends on, i.e. the one of DEFAULT_MIN_SNAKEMAKE_VERSION. Otherwise the
+    requirements could not be installed together with hydra-genetics.
+
+    :param version: version string made of one to three dot separated numbers, ex 7, 7.8 or 7.8.0
+    :type version: string
+
+    :raises ValueError: if version is not one to three dot separated numbers, or has an unsupported major version
+
+    :return: next major version
+    :rtype: string
+    """
+    next_major = next_major_version(version)
+    supported_next_major = next_major_version(DEFAULT_MIN_SNAKEMAKE_VERSION)
+    if next_major != supported_next_major:
+        raise ValueError(f"Unsupported snakemake version '{version}', this version of hydra-genetics only supports "
+                         f"snakemake {int(supported_next_major) - 1}, ex {DEFAULT_MIN_SNAKEMAKE_VERSION}")
+    return next_major
+
+
 class PipelineCreate(object):
     """Creates a hydra-genetics pipeline.
     Args:
@@ -68,7 +92,7 @@ class PipelineCreate(object):
         self.email = email
         self.version = version
         self.min_snakemake_version = min_snakemake_version
-        self.max_snakemake_version = next_major_version(min_snakemake_version)
+        self.max_snakemake_version = check_min_snakemake_version(min_snakemake_version)
         self.git_user = git_user
         self.no_git = no_git
         self.force = force

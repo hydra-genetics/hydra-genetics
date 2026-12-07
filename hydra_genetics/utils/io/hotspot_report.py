@@ -54,7 +54,7 @@ def generate_hotspot_report(sample,
     for record in variants.header.records:
         if record.type == "INFO":
             if record['ID'] == "CSQ":
-                vep_fields = {v: c for c, v in enumerate(record['Description'].split("Format: ")[1].split('">')[0].split("|"))}
+                vep_fields = {v: c for c, v in enumerate(record['Description'].split("Format: ")[1].rstrip('">').split("|"))}
 
     for variant in variants:
         if variant is None:
@@ -84,41 +84,43 @@ def generate_hotspot_report(sample,
             raise Exception("Multiple allele found: " + str(variant.alts))
         variant_key = f"{variant.chrom}_{variant.start}_{variant.stop}_{variant.ref}_{','.join(variant.alts)}"
         variant_key_hotspot = f"{chr_translater.get_nc_value(variant.chrom)}-{variant.start // 1000000}"
-        if variant_key in transcript_dict:
-            added = False
-            for report in sub_report_keys:
-                for hotspot in reports[report].get(variant_key_hotspot, []):
-                    if hotspot.add_variant(variant, chr_translater):
-                        hotspot_transcript = hotspot.ACCESSION_NUMBER
-                        if not hotspot_transcript == "-":
-                            transcript_dict[variant_key] = hotspot_transcript
-                        log.debug("Adding variant {}:{}-{} {} {} to hotspot: {}".format(variant.chrom,
-                                                                                        variant.start,
-                                                                                        variant.stop,
-                                                                                        variant.ref,
-                                                                                        ",".join(variant.alts),
-                                                                                        hotspot))
-                        added = True
-                        break
-                if added:
+        if variant_key not in transcript_dict:
+            log.warning("No CSQ annotation found for variant {}:{} {}>{}, the variant will be reported without annotation".format(
+                variant.chrom, variant.pos, variant.ref, ",".join(variant.alts)))
+        added = False
+        for report in sub_report_keys:
+            for hotspot in reports[report].get(variant_key_hotspot, []):
+                if hotspot.add_variant(variant, chr_translater):
+                    hotspot_transcript = hotspot.ACCESSION_NUMBER
+                    if not hotspot_transcript == "-":
+                        transcript_dict[variant_key] = hotspot_transcript
+                    log.debug("Adding variant {}:{}-{} {} {} to hotspot: {}".format(variant.chrom,
+                                                                                    variant.start,
+                                                                                    variant.stop,
+                                                                                    variant.ref,
+                                                                                    ",".join(variant.alts),
+                                                                                    hotspot))
+                    added = True
                     break
-            if not added:
-                for hotspot in reports[indel_report_key]['indel']:
-                    if hotspot.add_variant(variant, chr_translater):
-                        hotspot_transcript = hotspot.ACCESSION_NUMBER
-                        if not hotspot_transcript == "-":
-                            transcript_dict[variant_key] = hotspot_transcript
-                        log.debug("Adding variant {}:{}-{} {} {} to hotspot: {}".format(variant.chrom,
-                                                                                        variant.start,
-                                                                                        variant.stop,
-                                                                                        variant.ref,
-                                                                                        ",".join(variant.alts),
-                                                                                        hotspot))
-                        added = True
-                        break
-            if not added:
-                chromosomes_to_look_at.add(variant.chrom)
-                other.append(variant)
+            if added:
+                break
+        if not added:
+            for hotspot in reports[indel_report_key]['indel']:
+                if hotspot.add_variant(variant, chr_translater):
+                    hotspot_transcript = hotspot.ACCESSION_NUMBER
+                    if not hotspot_transcript == "-":
+                        transcript_dict[variant_key] = hotspot_transcript
+                    log.debug("Adding variant {}:{}-{} {} {} to hotspot: {}".format(variant.chrom,
+                                                                                    variant.start,
+                                                                                    variant.stop,
+                                                                                    variant.ref,
+                                                                                    ",".join(variant.alts),
+                                                                                    hotspot))
+                    added = True
+                    break
+        if not added:
+            chromosomes_to_look_at.add(variant.chrom)
+            other.append(variant)
     log.info("Open genomic vcf")
     g_variants = VariantFile(gvcf_file)
 
@@ -241,8 +243,8 @@ def generate_hotspot_report(sample,
         if record.type == "INFO":
             if record['ID'] == "CSQ":
                 log.info(" -- found vep information: {}".format(vcf_file))
-                log.debug(" -- -- {}".format(record['Description'].split("Format: ")[1].split('">')[0].split("|")))
-                vep_fields = {v: c for c, v in enumerate(record['Description'].split("Format: ")[1].split('">')[0].split("|"))}
+                log.debug(" -- -- {}".format(record['Description'].split("Format: ")[1].rstrip('">').split("|")))
+                vep_fields = {v: c for c, v in enumerate(record['Description'].split("Format: ")[1].rstrip('">').split("|"))}
                 annotation_extractor = utils.get_annotation_data_vep(vep_fields, transcript_dict)
 
     def get_depth(data, chr, start, stop):

@@ -20,6 +20,7 @@ jobs:
     name: run hydra-genetics commands (python ${{ matrix.python-version }})
     runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.8 build
     strategy:
+      fail-fast: false
       matrix:
         # the oldest and newest python the package supports, installed with only the package's own dependencies
         python-version: ["3.8", "3.11"]
@@ -29,12 +30,9 @@ jobs:
         uses: actions/setup-python@v3
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Add conda to system path
-        run: |
-          echo $CONDA/bin >> $GITHUB_PATH
       - name: Install hydra-genetics
         run: |
-          pip install -e .
+          python -m pip install -e .
       - name: Create module
         run: hydra-genetics create-pipeline -n testar -d "test description" -a testare -e testar@mail.com -g testare
       - name: Create rule

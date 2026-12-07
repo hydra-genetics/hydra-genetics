@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.3.2](https://github.com/hydra-genetics/hydra-genetics/compare/v4.3.1...v4.3.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* decode plain and gzipped hotspot/multibp files with the same encoding ([01b5c29](https://github.com/hydra-genetics/hydra-genetics/commit/01b5c29b6225a4e7eb1ae1c2fee2d8bba078e389))
+* default hotspot/multibp reader encoding to the locale, as before ([4c20b65](https://github.com/hydra-genetics/hydra-genetics/commit/4c20b653d47639d841ad445f43a4288bc9621506))
+* exit on unpaired --data-json/--data-columns and warn on single duplicate RG pair ([bd4f1d2](https://github.com/hydra-genetics/hydra-genetics/commit/bd4f1d263baf59f61bc89f2f52f621efc4f236e6))
+* exit on unpaired --data-json/--data-columns and warn on single duplicate RG pair ([765a98c](https://github.com/hydra-genetics/hydra-genetics/commit/765a98ce9e10239274f3e6af1c2ab0e2f0a5a080)), closes [#470](https://github.com/hydra-genetics/hydra-genetics/issues/470)
+* open gzipped hotspot/multibp files correctly, fix Hotspot report check, remove broken io helpers ([64e1cc5](https://github.com/hydra-genetics/hydra-genetics/commit/64e1cc5488ec9f10595b225973d8dad4be112722))
+* open gzipped hotspot/multibp files correctly, fix Hotspot report check, remove broken io helpers ([be10d20](https://github.com/hydra-genetics/hydra-genetics/commit/be10d205812a0dee2e73198f137e2d34da713b19)), closes [#471](https://github.com/hydra-genetics/hydra-genetics/issues/471) [#495](https://github.com/hydra-genetics/hydra-genetics/issues/495)
+
 ## [4.3.1](https://github.com/hydra-genetics/hydra-genetics/compare/v4.3.0...v4.3.1) (2026-11-27)
 
 

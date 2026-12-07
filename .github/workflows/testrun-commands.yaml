@@ -17,14 +17,18 @@ on:
 
 jobs:
   python_code:
-    name: run hydra-genetics commands
+    name: run hydra-genetics commands (python ${{ matrix.python-version }})
     runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.8 build
+    strategy:
+      matrix:
+        # the oldest and newest python the package supports, installed with only the package's own dependencies
+        python-version: ["3.8", "3.11"]
     steps:
       - uses: actions/checkout@v3
-      - name: Set up Python 3.8
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v3
         with:
-          python-version: 3.8
+          python-version: ${{ matrix.python-version }}
       - name: Add conda to system path
         run: |
           echo $CONDA/bin >> $GITHUB_PATH
@@ -57,6 +61,9 @@ jobs:
         run: hydra-genetics create-rule -c rule5231 -t my_tool -m test_pipeline -a s -e g 
       - name: Add script rule to tool
         run: hydra-genetics create-rule -c cnv_json -t my_tool -m test_pipeline -a s -e g --script
+      - name: Dry run the created pipeline
+        working-directory: test_pipeline/.tests/integration
+        run: snakemake -n -s ../../workflow/Snakefile --configfiles ../../config/config.yaml config/config.yaml
       #- name: Download references
       #  run: hydra-genetics  references download -v tests/utils/files/validation.yaml -v tests/utils/files/validation.json -o test_new
       #- name: Validate references

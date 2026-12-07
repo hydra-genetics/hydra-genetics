@@ -142,8 +142,8 @@ class Hotspot(object):
                         new_end = max(v_stop, self.EXTENDED_END)
                         new_var = []
                         for i in range(new_end - new_start + 1):
-                            if self.START <= i + new_start <= self.END:
-                                new_var.append(self.VARIANTS[new_start - self.EXTENDED_START + i])
+                            if self.EXTENDED_START <= i + new_start <= self.EXTENDED_END:
+                                new_var.append(self.VARIANTS[i + new_start - self.EXTENDED_START])
                             else:
                                 new_var.append({'extended': True, 'variants': []})
                         self.VARIANTS = new_var

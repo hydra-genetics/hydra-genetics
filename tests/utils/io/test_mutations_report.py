@@ -1102,6 +1102,134 @@ class TestWp1Reports(unittest.TestCase):
             expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3\t0.123"
             self.assertEqual(result.count(expected_row), 1)
 
+    def _write_test_vcf_no_csq_header(self, filename, records):
+        vcf_path = os.path.join(self.tempdir, filename)
+        with open(vcf_path, "w", encoding="ascii") as vcf:
+            vcf.write("##fileformat=VCFv4.2\n")
+            vcf.write("##contig=<ID=chr2,length=243199373>\n")
+            vcf.write('##INFO=<ID=CALLERS,Number=.,Type=String,Description="Individual caller support">\n')
+            vcf.write('##INFO=<ID=DP,Number=1,Type=Integer,Description="Total Depth">\n')
+            vcf.write('##FORMAT=<ID=AD,Number=.,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed">\n')  # noqa
+            vcf.write('##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele Frequency">\n')
+            vcf.write('##FORMAT=<ID=ALD,Number=2,Type=Integer,Description="Variant forward, reverse reads">\n')
+            vcf.write('##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Total Depth">\n')
+            vcf.write('##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n')
+            vcf.write('##FORMAT=<ID=RD,Number=2,Type=Integer,Description="Reference forward, reverse reads">\n')
+            vcf.write('##FORMAT=<ID=VD,Number=1,Type=Integer,Description="Variant Depth">\n')
+            vcf.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample1\n")
+            for record in records:
+                vcf.write(record + "\n")
+        tabix_index(vcf_path, preset="vcf")
+        return vcf_path + ".gz"
+
+    def _generate_with_warning_capture(self, *args, **kwargs):
+        from hydra_genetics.utils.io.hotspot_report import generate_hotspot_report
+        messages = []
+
+        class _Capture(logging.Handler):
+            def emit(self, record):
+                messages.append(record.getMessage())
+
+        handler = _Capture(level=logging.WARNING)
+        root_logger = logging.getLogger()
+        root_logger.addHandler(handler)
+        try:
+            generate_hotspot_report(*args, **kwargs)
+        finally:
+            root_logger.removeHandler(handler)
+        return messages
+
+    def test_variant_reported_when_vcf_has_no_csq_header(self):
+        levels = [(300, "ok", "yes"), (30, "low", "yes"), (0, "low", "not analyzable")]
+
+        # The VCF header has no CSQ record at all and the variant has no annotation
+        no_csq_record = "chr2\t29445282\t.\tG\tA\t45\tPASS\tCALLERS=vardict;DP=288\tGT:DP:VD:AD:AF:RD:ALD\t0/1:288:3:284,3:0.0104:166,118:2,1"  # noqa
+        vcf_no_csq_header = self._write_test_vcf_no_csq_header("vcf_no_csq_header.vcf", [no_csq_record])
+
+        report = os.path.join(self.tempdir, "no_csq_header.report")
+        with self.assertLogs(level="WARNING") as log_context:
+            self._generate_with_warning_capture("sample1",
+                                                report,
+                                                levels,
+                                                self.hotspot,
+                                                vcf_no_csq_header,
+                                                self.gvcf + ".gz",
+                                                self.reference)
+        self.assertTrue(any("29445282" in output and "CSQ" in output for output in log_context.output))
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3"
+            self.assertEqual(result.count(expected_row), 1)
+
+        # With vep columns the annotation values must be "-" and the report
+        # generation must not fail either
+        report = os.path.join(self.tempdir, "no_csq_header_columns.report")
+        self._generate_with_warning_capture("sample1",
+                                            report,
+                                            levels,
+                                            self.hotspot,
+                                            vcf_no_csq_header,
+                                            self.gvcf + ".gz",
+                                            self.reference,
+                                            None,
+                                            "tests/utils/files/report_columns_vep.yaml")
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3\tyes\tok\t-\t-\t-\tvardict\t-"  # noqa
+            self.assertEqual(result.count(expected_row), 1)
+
+    def test_variant_only_in_wo_pick_with_csq_shows_annotation(self):
+        levels = [(300, "ok", "yes"), (30, "low", "yes"), (0, "low", "not analyzable")]
+
+        csq_format = "Allele|Consequence|IMPACT|SYMBOL|Gene|Feature_type|Feature|BIOTYPE"
+        csq_record = "chr2\t29445271\t.\tG\tA\t72\tPASS\tCALLERS=vardict;DP=363;CSQ=A|synonymous_variant|LOW|ALK|238|Transcript|NM_004304.4|protein_coding\tGT:DP:VD:AD:AF:RD:ALD\t0/1:363:4:359,4:0.011:204,155:2,2"  # noqa
+        wo_pick_csq_record = "chr2\t29445282\t.\tG\tA\t45\tPASS\tCALLERS=vardict;DP=288;CSQ=A|splice_region_variant|LOW|ALK|238|Transcript|NM_004304.4|protein_coding\tGT:DP:VD:AD:AF:RD:ALD\t0/1:288:3:284,3:0.0104:166,118:2,1"  # noqa
+        vcf_pick = self._write_test_vcf("vcf_pick_for_wo_pick_csq.vcf", csq_format, [csq_record])
+        vcf_wo_pick = self._write_test_vcf("vcf_wo_pick_with_csq.vcf", csq_format, [csq_record, wo_pick_csq_record])
+
+        report = os.path.join(self.tempdir, "wo_pick_csq.report")
+        warnings = self._generate_with_warning_capture("sample1",
+                                                       report,
+                                                       levels,
+                                                       self.hotspot,
+                                                       vcf_pick,
+                                                       self.gvcf + ".gz",
+                                                       self.reference,
+                                                       vcf_wo_pick,
+                                                       "tests/utils/files/report_columns_vep.yaml")
+        self.assertFalse(any("No CSQ annotation found" in message for message in warnings))
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3\tyes\tok\tALK\tprotein_coding\tsplice_region_variant\tvardict\t-"  # noqa
+            self.assertEqual(result.count(expected_row), 1)
+
+    def test_variant_with_csq_without_feature_gives_no_warning(self):
+        levels = [(300, "ok", "yes"), (30, "low", "yes"), (0, "low", "not analyzable")]
+
+        # The CSQ format has no Feature field, so no transcript can be picked,
+        # but the variant does have a CSQ annotation and must not be warned about
+        csq_format = "Allele|Consequence|IMPACT|SYMBOL|Gene|Feature_type|BIOTYPE"
+        csq_record = "chr2\t29445282\t.\tG\tA\t45\tPASS\tCALLERS=vardict;DP=288;CSQ=A|synonymous_variant|LOW|ALK|238|Transcript|protein_coding\tGT:DP:VD:AD:AF:RD:ALD\t0/1:288:3:284,3:0.0104:166,118:2,1"  # noqa
+        vcf_no_feature = self._write_test_vcf("vcf_csq_no_feature.vcf", csq_format, [csq_record])
+
+        report = os.path.join(self.tempdir, "csq_no_feature.report")
+        warnings = self._generate_with_warning_capture("sample1",
+                                                       report,
+                                                       levels,
+                                                       self.hotspot,
+                                                       vcf_no_feature,
+                                                       self.gvcf + ".gz",
+                                                       self.reference)
+        self.assertFalse(any("No CSQ annotation found" in message for message in warnings))
+        with open(report, 'r') as report_result:
+            report_result.readline()
+            result = [line.rstrip() for line in report_result.readlines()]
+            expected_row = "sample1\tNC_000002.11\t29445282\t29445282\tG\tA\t4-other\t520\t284\t3"
+            self.assertEqual(result.count(expected_row), 1)
+
 
 if __name__ == '__main__':
     import logging

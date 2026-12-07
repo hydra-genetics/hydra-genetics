@@ -8,7 +8,7 @@ installed together with the package and does not support Python 3.12 or newer.
 ### Using a virtual environment and pip
 Create a new [python environment](https://docs.python.org/3/library/venv.html), activate it and install the package:
 ```bash
-python3 -m venv /path/to/new/virtual/environment
+python3.11 -m venv /path/to/new/virtual/environment
 source /path/to/new/virtual/environment/bin/activate
 pip install hydra-genetics
 ```

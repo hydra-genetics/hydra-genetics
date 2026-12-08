@@ -3,7 +3,8 @@
 __pycache__
 .snakemake
 dist
-build/
+build/lib/
+build/bdist.*/
 .cache
 venv
 samples.tsv

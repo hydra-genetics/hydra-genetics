@@ -21,19 +21,29 @@ jobs:
             // Bots (e.g. the release-please app) are exempt
             if (pr.user.type === "Bot") return;
 
-            const refs = [...(pr.body || "").matchAll(/(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)]
+            // GitHub also accepts a colon after the keyword, e.g. "Closes: #12"
+            const refs = [...(pr.body || "").matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi)]
               .map(m => Number(m[1]));
 
             for (const number of refs) {
-              const { data: issue } = await github.rest.issues.get({
-                ...context.repo, issue_number: number });
+              let issue;
+              try {
+                ({ data: issue } = await github.rest.issues.get({
+                  ...context.repo, issue_number: number }));
+              } catch (err) {
+                // A missing (404) or deleted (410) issue doesn't qualify; other errors still fail the run
+                if (err.status === 404 || err.status === 410) continue;
+                throw err;
+              }
               if (issue.assignees.some(a => a.login === author)) return; // OK
             }
 
             await github.rest.issues.createComment({
               ...context.repo, issue_number: pr.number,
               body: `Thanks for your interest! This PR isn't linked to an issue assigned to @${author}, ` +
-                    `so we're closing it. Please see CONTRIBUTING.md: comment on the issue and wait ` +
+                    `so we're closing it. Please see our ` +
+                    `[contributing guide](https://github.com/hydra-genetics/.github/blob/main/CONTRIBUTING.md): ` +
+                    `comment on the issue and wait ` +
                     `for assignment before opening a PR.` });
             await github.rest.pulls.update({
               ...context.repo, pull_number: pr.number, state: "closed" });

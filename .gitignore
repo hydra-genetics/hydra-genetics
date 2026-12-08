@@ -3,6 +3,7 @@
 __pycache__
 .snakemake
 dist
+build/
 .cache
 venv
 samples.tsv

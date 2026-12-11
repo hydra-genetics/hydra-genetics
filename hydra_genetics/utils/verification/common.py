@@ -262,7 +262,7 @@ class Result(object):
         return self.data
 
 
-def check_files(result, reference, candidate):
+def check_files_exist(result, reference, candidate):
     """Set status MISSING and return False if one of the files does not exist."""
     missing = [name for name, path in (("reference", reference), ("candidate", candidate)) if not path or not os.path.isfile(path)]
     for name in missing:

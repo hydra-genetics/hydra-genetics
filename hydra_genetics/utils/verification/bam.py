@@ -8,7 +8,7 @@ import itertools
 import pysam
 
 from hydra_genetics.utils.verification.common import (
-    DIFFERENT, Result, VerificationError, check_files, run_comparison,
+    DIFFERENT, Result, VerificationError, check_files_exist, run_comparison,
 )
 
 # Header lines that contain command lines, paths and versions
@@ -54,7 +54,7 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
     tags = settings.get("tags", True)
 
     def run():
-        if not check_files(result, reference, candidate):
+        if not check_files_exist(result, reference, candidate):
             return
         ref_file = _open(reference, threads, settings.get("reference_fasta"))
         cand_file = _open(candidate, threads, settings.get("reference_fasta"))

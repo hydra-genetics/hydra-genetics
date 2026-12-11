@@ -6,7 +6,7 @@ import difflib
 import re
 
 from hydra_genetics.utils.verification.common import (
-    DIFFERENT, Result, VerificationError, check_files, read_lines, run_comparison,
+    DIFFERENT, Result, VerificationError, check_files_exist, read_lines, run_comparison,
 )
 
 
@@ -59,7 +59,7 @@ def compare_text(reference, candidate, settings=None, max_differences=100):
     result = Result("text", reference, candidate, settings, max_differences)
 
     def run():
-        if not check_files(result, reference, candidate):
+        if not check_files_exist(result, reference, candidate):
             return
         ref_lines = select_lines(read_lines(reference), settings)
         cand_lines = select_lines(read_lines(candidate), settings)

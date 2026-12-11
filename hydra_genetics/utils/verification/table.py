@@ -12,7 +12,7 @@ from collections import OrderedDict
 from html.parser import HTMLParser
 
 from hydra_genetics.utils.verification.common import (
-    Result, VerificationError, check_files, column_id, open_text, parse_columns, read_lines, run_comparison,
+    Result, VerificationError, check_files_exist, column_id, open_text, parse_columns, read_lines, run_comparison,
 )
 from hydra_genetics.utils.verification.records import compare_records
 from hydra_genetics.utils.verification.text import select_lines
@@ -300,7 +300,7 @@ def compare_table(reference, candidate, settings=None, max_differences=100):
     result = Result("table", reference, candidate, settings, max_differences)
 
     def run():
-        if not check_files(result, reference, candidate):
+        if not check_files_exist(result, reference, candidate):
             return
         tables = []
         for path in (reference, candidate):

@@ -10,7 +10,7 @@ import pysam
 
 from hydra_genetics.utils.vcf_filter import create_filter_from_vcf, get_vep_fields, select_sample_index
 from hydra_genetics.utils.verification.common import (
-    DIFFERENT, Result, VerificationError, check_files, normalise_tolerance, parse_columns, run_comparison,
+    DIFFERENT, Result, VerificationError, check_files_exist, normalise_tolerance, parse_columns, run_comparison,
 )
 from hydra_genetics.utils.verification.records import compare_records
 
@@ -202,7 +202,7 @@ def compare_vcf(reference, candidate, settings=None, max_differences=100):
     result = Result("vcf", reference, candidate, settings, max_differences)
 
     def run():
-        if not check_files(result, reference, candidate):
+        if not check_files_exist(result, reference, candidate):
             return
         columns = parse_vcf_columns(settings.get("columns"))
         try:

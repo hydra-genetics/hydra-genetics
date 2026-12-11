@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.3.3](https://github.com/hydra-genetics/hydra-genetics/compare/v4.3.2...v4.3.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** pin snakemake 7 and the pulp/setuptools versions it needs ([47c976c](https://github.com/hydra-genetics/hydra-genetics/commit/47c976cd58bd096d35166cdd9528cb866b9d04be))
+* **deps:** pin snakemake 7 and the pulp/setuptools versions it needs ([7d4a2f2](https://github.com/hydra-genetics/hydra-genetics/commit/7d4a2f2244812e880b917f6fb0b3d8645806ac03)), closes [#473](https://github.com/hydra-genetics/hydra-genetics/issues/473)
+
+
+### Documentation
+
+* create the venv with a supported python version ([ab6ada6](https://github.com/hydra-genetics/hydra-genetics/commit/ab6ada6ec6479e4dc4bf57a2ad4abe3dfefcc8e0))
+
 ## [4.3.2](https://github.com/hydra-genetics/hydra-genetics/compare/v4.3.1...v4.3.2) (2026-12-07)
 
 

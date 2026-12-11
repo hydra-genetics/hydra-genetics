@@ -3,23 +3,27 @@
 [![Documentation](https://img.shields.io/badge/docs-latest-blue?logo=readthedocs&logoColor=white)](https://hydra-genetics.readthedocs.io/en/latest/)
 [![Lint and Test](https://github.com/hydra-genetics/hydra-genetics/actions/workflows/main.yaml/badge.svg?branch=develop)](https://github.com/hydra-genetics/hydra-genetics/actions/workflows/main.yaml)
 [![build mkdocs](https://github.com/hydra-genetics/hydra-genetics/actions/workflows/test-build-mkdocs.yaml/badge.svg)](https://github.com/hydra-genetics/hydra-genetics/actions/workflows/test-build-mkdocs.yaml)
-![python](https://img.shields.io/badge/python-%3E%3D3.8%2C%3C%3D3.12-blue)
+![python](https://img.shields.io/badge/python-%3E%3D3.8%2C%3C3.12-blue)
 
 A command-line tool that helps you create modules and pipelines, or add rules to an existing project. It can also generate the `samples.tsv` and `units.tsv` input files from FASTQ or BAM files with the `create-input-files` command. Their expected format is defined by the [units](https://github.com/hydra-genetics/hydra-genetics/blob/develop/hydra_genetics/pipeline-template/workflow/schemas/units.schema.yaml) and [samples](https://github.com/hydra-genetics/hydra-genetics/blob/develop/hydra_genetics/pipeline-template/workflow/schemas/samples.schema.yaml) schemas.
 
 ## Installation
 
+hydra-genetics 4.x requires Python 3.8 to 3.11, as the pipelines it creates run on Snakemake 7.
+
 ```bash
-# using virtualenv and pip
-virtualenv -p python3.9 venv
+# using venv and pip
+python3.11 -m venv venv
 source venv/bin/activate
 pip install hydra-genetics
 
 # using pixi
 pixi init
+pixi add "python>=3.8,<3.12"
 pixi add --pypi hydra-genetics
-pixi add --pypi "setuptools<81"  # needed for all imports to work
 ```
+
+See the [installation docs](https://hydra-genetics.readthedocs.io/en/latest/installation/) if Snakemake 7 fails to install with pip.
 
 ## Examples
 

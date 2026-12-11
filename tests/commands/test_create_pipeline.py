@@ -14,7 +14,12 @@ from click.testing import CliRunner
 from packaging.specifiers import SpecifierSet
 
 from hydra_genetics.__main__ import cli
-from hydra_genetics.commands.create import DEFAULT_MIN_SNAKEMAKE_VERSION, PipelineCreate, next_major_version
+from hydra_genetics.commands.create import (
+    DEFAULT_MIN_SNAKEMAKE_VERSION,
+    PipelineCreate,
+    check_min_snakemake_version,
+    next_major_version,
+)
 from hydra_genetics.utils import samples, units
 
 
@@ -88,6 +93,30 @@ class TestCreatePipeline(unittest.TestCase):
                                           "--no-git", "-o", outdir, "--min-snakemake-version", "7.invalid"])
         self.assertEqual(result.exit_code, 2)
         self.assertIn("Invalid version '7.invalid'", result.output)
+        self.assertFalse(os.path.exists(outdir))
+
+    def test_check_min_snakemake_version(self):
+        for version in ["7", "7.0", "7.8.0", "7.32.4"]:
+            with self.subTest(version=version):
+                self.assertEqual(check_min_snakemake_version(version), "8")
+        for version in ["6.15.5", "8", "8.0.0", "9.18.1", "7.invalid"]:
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                check_min_snakemake_version(version)
+
+    def test_unsupported_min_snakemake_version_fails_before_rendering(self):
+        # requirements.txt would pin snakemake>=8.0.0,<9 next to a hydra-genetics that requires snakemake<8
+        outdir = os.path.join(self.tempdir, "pipeline")
+        with self.assertRaises(ValueError):
+            PipelineCreate("test", "description", "author", "email", min_snakemake_version="8.0.0",
+                           no_git=True, outdir=outdir)
+        self.assertFalse(os.path.exists(outdir))
+
+    def test_cli_rejects_unsupported_min_snakemake_version(self):
+        outdir = os.path.join(self.tempdir, "pipeline")
+        result = CliRunner().invoke(cli, ["create-pipeline", "-n", "test", "-d", "d", "-a", "a", "-e", "e", "-g", "g",
+                                          "--no-git", "-o", outdir, "--min-snakemake-version", "9.18.1"])
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("Unsupported snakemake version '9.18.1'", result.output)
         self.assertFalse(os.path.exists(outdir))
 
     def test_min_snakemake_version_is_applied(self):

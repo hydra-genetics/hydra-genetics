@@ -16,7 +16,7 @@ VOLATILE_HEADER_TAGS = ("@PG", "@CO")
 MASK_64 = (1 << 64) - 1
 
 
-def _record_text(record, tags):
+def _record_to_text(record, tags):
     text = record.to_string()
     if not tags:
         text = "\t".join(text.split("\t")[:11])
@@ -39,7 +39,7 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
     Compare two BAM (or CRAM) files.
 
     Settings:
-      - sort: compare records regardless of order (default false), e.g. for STAR output
+      - sort: compare records regardless of order (default true), e.g. for STAR output
       - tags: include optional tags in the comparison (default true)
       - header: compare header lines (default false); @PG and @CO lines are always ignored
       - reference_fasta: fasta file needed to read CRAM files
@@ -52,6 +52,7 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
     settings = dict(settings or {})
     result = Result("bam", reference, candidate, settings, max_differences)
     tags = settings.get("tags", True)
+    sort = settings.get("sort", True)
 
     def run():
         if not check_files_exist(result, reference, candidate):
@@ -74,7 +75,7 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
             for label, record in (("reference", ref_record), ("candidate", cand_record)):
                 if record is None:
                     continue
-                text = _record_text(record, tags)
+                text = _record_to_text(record, tags)
                 texts[label] = text
                 encoded = text.encode()
                 digests[label].update(encoded + b"\n")
@@ -82,7 +83,7 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
                 counts[label] += 1
             if texts.get("reference") != texts.get("candidate"):
                 differing_positions += 1
-                if not settings.get("sort", False):
+                if not sort:
                     result.difference({"key": "record {}".format(index + 1), "type": "record",
                                        "reference": texts.get("reference"), "candidate": texts.get("candidate"),
                                        "status": DIFFERENT})
@@ -97,7 +98,7 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
             "reference": {"ordered": digests["reference"].hexdigest(), "unordered": "{:016x}".format(multisets["reference"])},
             "candidate": {"ordered": digests["candidate"].hexdigest(), "unordered": "{:016x}".format(multisets["candidate"])},
         }
-        if settings.get("sort", False):
+        if sort:
             if not same_records:
                 result.difference({"key": "records", "type": "record_set",
                                    "reference": "{} records".format(counts["reference"]),

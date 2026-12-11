@@ -55,7 +55,7 @@ Records are matched on chrom, pos, ref and alt. Settings:
 
 ### BAM (`compare_bam`)
 
-Records are compared as SAM text, streamed with pysam. Settings: `sort` (order independent comparison, e.g.
+Records are compared as SAM text, streamed with pysam. Settings: `sort` (order independent comparison, default true, e.g.
 for STAR output), `tags` (compare optional tags, default true), `header` (compare header lines except `@PG`
 and `@CO`), `reference_fasta` (for CRAM).
 

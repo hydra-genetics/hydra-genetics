@@ -82,12 +82,12 @@ class TestCompareBam(unittest.TestCase):
 
     def test_order_and_content(self):
         reordered = write_bam(self.dir, "reordered.bam", [self.reads[1], self.reads[0], self.reads[2]])
-        self.assertEqual(compare_bam(self.reference, reordered)["status"], "different")
-        self.assertEqual(compare_bam(self.reference, reordered, {"sort": True})["status"], "identical")
+        self.assertEqual(compare_bam(self.reference, reordered)["status"], "identical")
+        self.assertEqual(compare_bam(self.reference, reordered, {"sort": False})["status"], "different")
         changed = write_bam(self.dir, "changed.bam", self.reads[:2] + [("r3", 31, "GGGGACGTAC")])
-        result = compare_bam(self.reference, changed, {"sort": True})
+        result = compare_bam(self.reference, changed)
         self.assertEqual(result["status"], "different")
-        unsorted = compare_bam(self.reference, changed)
+        unsorted = compare_bam(self.reference, changed, {"sort": False})
         self.assertEqual(unsorted["differences_total"], 1)
 
 

@@ -103,10 +103,10 @@ def _check_vcf(expectation, path, settings, result):
     if not expression:
         result["status"] = FOUND
         return
-    check = create_filter_from_vcf(variant_file, expression, sample_index=sample_index or 0)
+    check_expression = create_filter_from_vcf(variant_file, expression, sample_index=sample_index or 0)
     for record in records:
         try:
-            if check(record):
+            if check_expression(record):
                 result["status"] = FOUND
                 result["observed"] = {"record": str(record).rstrip("\n")[:500]}
                 return

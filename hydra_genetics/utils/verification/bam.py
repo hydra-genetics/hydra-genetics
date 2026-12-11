@@ -59,7 +59,6 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
             return
         ref_file = _open(reference, threads, settings.get("reference_fasta"))
         cand_file = _open(candidate, threads, settings.get("reference_fasta"))
-        
         # Process header
         if settings.get("header", False):
             ref_lines, cand_lines = _header_lines(ref_file), _header_lines(cand_file)
@@ -67,7 +66,6 @@ def compare_bam(reference, candidate, settings=None, max_differences=100, thread
                 result.difference({"key": "header", "type": "only_in_reference", "line": line, "status": DIFFERENT})
             for line in [line for line in cand_lines if line not in ref_lines]:
                 result.difference({"key": "header", "type": "only_in_candidate", "line": line, "status": DIFFERENT})
-        
         # Process records
         digests = {"reference": hashlib.sha256(), "candidate": hashlib.sha256()}
         multisets = {"reference": 0, "candidate": 0}

@@ -33,7 +33,7 @@ def infer_type(path, settings=None):
         return settings["type"]
     lower = path.lower()
     for ending, file_type in ((".vcf", "vcf"), (".vcf.gz", "vcf"), (".bam", "bam"), (".cram", "cram"), (".tsv", "table"),
-                             (".txt", "text"),  (".csv", "table"), (".json", "json"), (".html", "html"), (".htm", "html")):
+                              (".txt", "text"),  (".csv", "table"), (".json", "json"), (".html", "html"), (".htm", "html")):
         if lower.endswith(ending):
             return file_type
     return None

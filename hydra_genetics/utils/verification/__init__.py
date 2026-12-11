@@ -23,7 +23,7 @@ COMPARATORS = {
 }
 
 # File types that can be given in the spec and the comparator used for them
-TYPES = {"vcf": "vcf", "bam": "bam", "cram": "bam", "table": "table", "json": "table", "html": "table", "text": "text"}
+TYPES = {"vcf": "vcf", "sam": "sam", "bam": "bam", "cram": "bam", "table": "table", "json": "table", "html": "table", "text": "text"}
 
 
 def infer_type(path, settings=None):
@@ -33,7 +33,7 @@ def infer_type(path, settings=None):
         return settings["type"]
     lower = path.lower()
     for ending, file_type in ((".vcf", "vcf"), (".vcf.gz", "vcf"), (".bam", "bam"), (".cram", "cram"), (".tsv", "table"),
-                              (".csv", "table"), (".json", "json"), (".html", "html"), (".htm", "html")):
+                             (".txt", "text"),  (".csv", "table"), (".json", "json"), (".html", "html"), (".htm", "html")):
         if lower.endswith(ending):
             return file_type
     return None

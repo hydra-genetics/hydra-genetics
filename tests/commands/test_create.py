@@ -119,6 +119,29 @@ class TestCreateInputFiles(unittest.TestCase):
         self._assert_old_outputs()
         self.assertFalse(os.path.exists(os.path.join(self.out_dir, "excluded_samples_mqc.tsv")))
 
+    def test_init_existing_units_without_force_leaves_samples_untouched(self):
+        self._write_old_outputs(["units.tsv"])
+        with self.assertRaises(SystemExit):
+            self._run(min_file_size=10000)
+        self._assert_old_outputs(["units.tsv"])
+        for name in ["samples.tsv", "excluded_samples_mqc.tsv"]:
+            self.assertFalse(os.path.exists(os.path.join(self.out_dir, name)), name)
+
+    def test_init_incorrect_number_of_fastq_files_leaves_outputs_untouched(self):
+        # R1 and R2 of SAMPLEODD claim different lanes, so each lane gets a single fastq file
+        src = os.path.join(self.src_fastq_dir, "HD827sonic_testing1_S1_R1.fastq.gz")
+        with gzip.open(src, "rt") as fh_in:
+            first_read = "".join(fh_in.readline() for _ in range(4))
+        for read, lane in [("R1", "1"), ("R2", "2")]:
+            header_fields = first_read.split(":")
+            header_fields[3] = lane
+            with gzip.open(os.path.join(self.fastq_dir, "SAMPLEODD_{}.fastq.gz".format(read)), "wt") as fh_out:
+                fh_out.write(":".join(header_fields))
+        self._write_old_outputs()
+        with self.assertRaisesRegex(ValueError, "Incorrect number of fastq-files"):
+            self._run(force=True)
+        self._assert_old_outputs()
+
     def test_init_without_min_file_size_keeps_all_samples(self):
         self._run()
         samples_df = pd.read_csv(os.path.join(self.out_dir, "samples.tsv"), sep="\t")

@@ -533,6 +533,9 @@ class CreateInputFiles(object):
         # Every sample found must be in --data-json, also the ones --min-file-size excludes below
         if data_json:
             check_samples_in_data_json(file_dict, data_json, self.data_json)
+        samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)
+        units_file_name = _output_path(self.outdir, "units", self.post_file_modifier)
+        check_output_files([samples_file_name, units_file_name], self.force)
 
         os.makedirs(self.outdir, exist_ok=True)
 
@@ -617,91 +620,78 @@ class CreateInputFiles(object):
                                                                               'machine': machine_id,
                                                                               'barcode': barcode}}}}
 
-        samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)
-        if os.path.isfile(samples_file_name):
-            if not self.force:
-                log.warn("File exists {} and force wasn't used".format(samples_file_name))
-                exit(1)
-            else:
-                log.warn("File exists {} overwriting!!!".format(samples_file_name))
-        with open(samples_file_name, "w") as output:
-            header = ["sample"]
+        # Build both files in memory first, so an error leaves no mismatched samples.tsv/units.tsv pair
+        header = ["sample"]
+        if data_columns and "samples" in data_columns:
+            header += data_columns["samples"].keys()
+        elif self.tc is not None:
+            header.append('tumor_content')
+        samples_lines = ["\t".join(header)]
+        for sample, data in sorted(file_dict.items()):
+            row_data = [sample]
             if data_columns and "samples" in data_columns:
-                header += data_columns["samples"].keys()
+                for _, value in data_columns['samples'].items():
+                    row_data.append(extract_value(value[1][2:], value[0], data_json['samples'][sample]))
             elif self.tc is not None:
-                header.append('tumor_content')
-            output.write("\t".join(header))
-            for sample, data in sorted(file_dict.items()):
-                row_data = [sample]
-                if data_columns and "samples" in data_columns:
-                    for _, value in data_columns['samples'].items():
-                        row_data.append(extract_value(value[1][2:], value[0], data_json['samples'][sample]))
-                elif self.tc is not None:
-                    row_data.append(self.tc)
-                output.write("\n{}".format("\t".join(map(lambda x: str(x), row_data))))
-        units_file_name = _output_path(self.outdir, "units", self.post_file_modifier)
-        if os.path.isfile(units_file_name):
-            if not self.force:
-                log.warn("File exists {} and force wasn't used".format(units_file_name))
-                exit(1)
-            else:
-                log.warn("File exists {} overwriting!!!".format(units_file_name))
+                row_data.append(self.tc)
+            samples_lines.append("\t".join(map(lambda x: str(x), row_data)))
 
+        extra_header_columns = []
+        if 'units' in data_columns:
+            extra_header_columns = list(data_columns['units'].keys())
+            if 'type' in extra_header_columns:
+                extra_header_columns.remove("type")
+            if 'platform' in extra_header_columns:
+                extra_header_columns.remove("platform")
+            if 'adapter' in extra_header_columns:
+                extra_header_columns.remove("adapter")
+        units_lines = ["\t".join(["sample", "type", "platform", "barcode", "machine",
+                                  "flowcell", "lane", "fastq1", "fastq2", "adapter"] + extra_header_columns)]
+        for sample in sorted(result_dict):
+            for flowcell in sorted(result_dict[sample]):
+                for barcode in sorted(result_dict[sample][flowcell]):
+                    for lane, data in sorted(result_dict[sample][flowcell][barcode].items()):
+                        if len(data['reads'].keys()) != 2:
+                            raise ValueError("Incorrect number of fastq-files: {}:\n - {}".format(
+                                len(data['reads'].keys()), "\n - ".join(
+                                    "{}: {}".format(k, data['reads'][k]) for k in data['reads'])))
+                        s_type = self.sample_type
+                        s_platform = self.platform
+                        s_adapters = self.adapters
+                        extra_data = []
+                        if data_json and 'units' in data_columns:
+                            extra_columns = list(data_columns['units'].keys())
+                            if 'type' in extra_columns:
+                                value = data_columns['units']['type']
+                                s_type = extract_value(value[1][2:], value[0], data_json['samples'][sample])
+                                extra_columns.remove('type')
+                            if 'platform' in extra_columns:
+                                value = data_columns['units']['platform']
+                                s_platform = extract_value(value[1][2:], value[0], data_json['samples'][sample])
+                                extra_columns.remove('platform')
+                            if 'adapter' in extra_columns:
+                                value = data_columns['units']['adapter']
+                                extra_columns.remove('adapter')
+                                s_adapters = extract_value(value[1][2:], value[0], data_json['samples'][sample])
+                            for column in extra_columns:
+                                value = data_columns['units'][column]
+                                extra_data.append(extract_value(value[1][2:], value[0], data_json['samples'][sample]))
+
+                        units_lines.append("\t".join([sample,
+                                                      s_type,
+                                                      s_platform,
+                                                      data['barcode'],
+                                                      data['machine'],
+                                                      flowcell,
+                                                      "L" + lane.rjust(3, '0'),
+                                                      str(data['reads']["1"]),
+                                                      str(data['reads']["2"]),
+                                                      s_adapters] + extra_data))
+
+        with open(samples_file_name, "w") as output:
+            output.write("\n".join(samples_lines))
         with open(units_file_name, "w") as output:
-            extra_header_columns = []
-            if 'units' in data_columns:
-                extra_header_columns = list(data_columns['units'].keys())
-                if 'type' in extra_header_columns:
-                    extra_header_columns.remove("type")
-                if 'platform' in extra_header_columns:
-                    extra_header_columns.remove("platform")
-                if 'adapter' in extra_header_columns:
-                    extra_header_columns.remove("adapter")
-            output.write("\t".join(["sample", "type", "platform", "barcode", "machine",
-                                    "flowcell", "lane", "fastq1", "fastq2", "adapter"] + extra_header_columns))
-            for sample in sorted(result_dict):
-                for flowcell in sorted(result_dict[sample]):
-                    for barcode in sorted(result_dict[sample][flowcell]):
-                        for lane, data in sorted(result_dict[sample][flowcell][barcode].items()):
-                            if len(data['reads'].keys()) != 2:
-                                raise ValueError("Incorrect number of fastq-files: {}:\n - {}".format(
-                                    len(data['reads'].keys()), "\n - ".join(
-                                        "{}: {}".format(k, data['reads'][k]) for k in data['reads'])))
-                            sample_type = self.sample_type
-                            s_type = sample_type
-                            s_platform = self.platform
-                            s_adapters = self.adapters
-                            extra_data = []
-                            if data_json and 'units' in data_columns:
-                                extra_columns = list(data_columns['units'].keys())
-                                if 'type' in extra_columns:
-                                    value = data_columns['units']['type']
-                                    s_type = extract_value(value[1][2:], value[0], data_json['samples'][sample])
-                                    extra_columns.remove('type')
-                                if 'platform' in extra_columns:
-                                    value = data_columns['units']['platform']
-                                    s_platform = extract_value(value[1][2:], value[0], data_json['samples'][sample])
-                                    extra_columns.remove('platform')
-                                if 'adapter' in extra_columns:
-                                    value = data_columns['units']['adapter']
-                                    extra_columns.remove('adapter')
-                                    s_adapters = extract_value(value[1][2:], value[0], data_json['samples'][sample])
-                                for column in extra_columns:
-                                    value = data_columns['units'][column]
-                                    extra_data.append(extract_value(value[1][2:], value[0], data_json['samples'][sample]))
-                            elif self.tc:
-                                header.append('tumor_content')
-
-                            output.write("\n"+"\t".join([sample,
-                                                         s_type,
-                                                         s_platform,
-                                                         data['barcode'],
-                                                         data['machine'],
-                                                         flowcell,
-                                                         "L" + lane.rjust(3, '0'),
-                                                         str(data['reads']["1"]),
-                                                         str(data['reads']["2"]),
-                                                         s_adapters] + extra_data))
+            output.write("\n".join(units_lines))
 
 
 def _output_path(outdir, prefix, post_file_modifier=None, suffix=".tsv"):
@@ -711,6 +701,19 @@ def _output_path(outdir, prefix, post_file_modifier=None, suffix=".tsv"):
     """
     name = prefix if post_file_modifier is None else "{}_{}".format(prefix, post_file_modifier)
     return os.path.join(outdir, name + suffix)
+
+
+def check_output_files(file_names, force):
+    """
+    Exit if any of the output files exists and force wasn't used. Called before any output is
+    written, so samples.tsv and units.tsv are either both written or both left as they were.
+    """
+    for file_name in file_names:
+        if os.path.isfile(file_name):
+            if not force:
+                log.warning("File exists {} and force wasn't used".format(file_name))
+                exit(1)
+            log.warning("File exists {} overwriting!!!".format(file_name))
 
 
 def check_samples_in_data_json(samples, data_json, data_json_path):
@@ -891,6 +894,9 @@ class CreateLongReadInputFiles(object):
         # Every sample found must be in --data-json, also the ones --min-file-size excludes below
         if data_json:
             check_samples_in_data_json([rg_dict["sample"] for rg_dict in rg_dicts], data_json, self.data_json)
+        samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)
+        units_file_name = _output_path(self.outdir, "units", self.post_file_modifier)
+        check_output_files([samples_file_name, units_file_name], self.force)
 
         for bam_file, rg_dict in zip(file_list, rg_dicts):
             sample = rg_dict["sample"]
@@ -957,15 +963,6 @@ class CreateLongReadInputFiles(object):
             log.warning("The RG information is the same in multiple BAM files. "
                         "Consider merging bam files with the same read groups")
 
-        samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)
-        if os.path.isfile(samples_file_name):
-            if not self.force:
-                log.warning("File exists {} and force wasn't used".format(
-                    samples_file_name))
-                exit(1)
-            else:
-                log.warning("File exists {} overwriting!!!".format(
-                    samples_file_name))
         samples_series = units_df["sample"].drop_duplicates()
         samples_df = pd.DataFrame(samples_series)
 
@@ -990,17 +987,8 @@ class CreateLongReadInputFiles(object):
                                   validate="one_to_one")
 
         samples_df.sort_values(by="sample", inplace=True)
-        samples_df.to_csv(samples_file_name, index=False, sep='\t')
-
-        units_file_name = _output_path(self.outdir, "units", self.post_file_modifier)
-        if os.path.isfile(units_file_name):
-            if not self.force:
-                log.warning("File exists {} and force wasn't used".format(units_file_name))
-                exit(1)
-            else:
-                log.warning("File exists {} overwriting!!!".format(units_file_name))
-
         units_df.sort_values(by="sample", inplace=True)
+        samples_df.to_csv(samples_file_name, index=False, sep='\t')
         units_df.to_csv(units_file_name, index=False, sep='\t', na_rep='NA')
 
 

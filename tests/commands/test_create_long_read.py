@@ -377,6 +377,18 @@ class TestCreateLongReadInputFiles(unittest.TestCase):
                 self.assertEqual(fh.read(), "old " + name)
         self.assertFalse(os.path.exists(os.path.join(self.out_dir, "excluded_samples_mqc.tsv")))
 
+    def test_init_existing_units_without_force_leaves_samples_untouched(self):
+        units_path = os.path.join(self.out_dir, "units.tsv")
+        with open(units_path, "w") as fh:
+            fh.write("old units.tsv")
+        with self.assertRaises(SystemExit):
+            CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir, platform="PACBIO",
+                                     min_file_size=1).init()
+        with open(units_path) as fh:
+            self.assertEqual(fh.read(), "old units.tsv")
+        for name in ["samples.tsv", "excluded_samples_mqc.tsv"]:
+            self.assertFalse(os.path.exists(os.path.join(self.out_dir, name)), name)
+
     def test_init_data_json_platform_must_match_bam(self):
         creator = CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir, platform="PACBIO",
                                            **self._data_json_args({"HG004": {"platform": "ONT"}}, ["platform:PACBIO"]))

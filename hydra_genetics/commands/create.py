@@ -530,6 +530,10 @@ class CreateInputFiles(object):
                 if len(file_dict[sample][files]) % 2 != 0:
                     raise ValueError("Uneven number of files found:\n{}".format(str(file_dict[sample][files])))
 
+        # Every sample found must be in --data-json, also the ones --min-file-size excludes below
+        if data_json:
+            check_samples_in_data_json(file_dict, data_json, self.data_json)
+
         os.makedirs(self.outdir, exist_ok=True)
 
         excluded_samples = []
@@ -709,6 +713,18 @@ def _output_path(outdir, prefix, post_file_modifier=None, suffix=".tsv"):
     return os.path.join(outdir, name + suffix)
 
 
+def check_samples_in_data_json(samples, data_json, data_json_path):
+    """
+    Exit if any sample found in the input files has no entry under "samples" in --data-json. A missing
+    sample usually means a stray file or a sample name mismatch, so no defaults are used for it.
+    """
+    missing = sorted(set(samples) - set(data_json.get("samples", {})))
+    if missing:
+        log.error("{} has no entry under 'samples' for: {}. Add them to the file or remove their input files.".format(
+            data_json_path, ", ".join(missing)))
+        exit(1)
+
+
 def write_excluded_samples_mqc(excluded_samples, min_file_size, outdir, post_file_modifier=None, force=False):
     """
     Writes a MultiQC custom-content file listing samples excluded by --min-file-size, shared by
@@ -867,9 +883,16 @@ class CreateLongReadInputFiles(object):
                 log.info(f"{dir_files_found} BAM files found")
 
         log.info("Processing found BAM files, extracting run information:")
+        rg_dicts = []
         for bam_file in file_list:
             log.info(f"\t - {bam_file} for run information")
-            rg_dict = extract_bam_information(bam_file, self.default_barcode, self.platform)
+            rg_dicts.append(extract_bam_information(bam_file, self.default_barcode, self.platform))
+
+        # Every sample found must be in --data-json, also the ones --min-file-size excludes below
+        if data_json:
+            check_samples_in_data_json([rg_dict["sample"] for rg_dict in rg_dicts], data_json, self.data_json)
+
+        for bam_file, rg_dict in zip(file_list, rg_dicts):
             sample = rg_dict["sample"]
             values = {column: extract_value(path[2:], default, data_json["samples"][sample])
                       for column, (default, path) in unit_columns.items()}

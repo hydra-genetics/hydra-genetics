@@ -119,6 +119,17 @@ class TestCreateInputFiles(unittest.TestCase):
         self._assert_old_outputs()
         self.assertFalse(os.path.exists(os.path.join(self.out_dir, "excluded_samples_mqc.tsv")))
 
+    def test_init_empty_data_json(self):
+        kwargs = self._data_json_args({})
+        with open(kwargs["data_json"], "w") as fh:
+            json.dump({}, fh)
+        self._write_old_outputs()
+        with self.assertLogs("hydra_genetics.commands.create", level="ERROR") as logs:
+            with self.assertRaises(SystemExit):
+                self._run(force=True, **kwargs)
+        self.assertTrue(any("SAMPLEA, SAMPLEB, SAMPLETINY" in line for line in logs.output), logs.output)
+        self._assert_old_outputs()
+
     def test_init_existing_units_without_force_leaves_samples_untouched(self):
         self._write_old_outputs(["units.tsv"])
         with self.assertRaises(SystemExit):

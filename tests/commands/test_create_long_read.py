@@ -377,6 +377,17 @@ class TestCreateLongReadInputFiles(unittest.TestCase):
                 self.assertEqual(fh.read(), "old " + name)
         self.assertFalse(os.path.exists(os.path.join(self.out_dir, "excluded_samples_mqc.tsv")))
 
+    def test_init_empty_data_json(self):
+        kwargs = self._data_json_args({}, ["type:N"])
+        with open(kwargs["data_json"], "w") as fh:
+            json.dump({}, fh)
+        with self.assertLogs("hydra_genetics.commands.create", level="ERROR") as logs:
+            with self.assertRaises(SystemExit):
+                CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir, platform="PACBIO",
+                                         **kwargs).init()
+        self.assertTrue(any("HG004" in line for line in logs.output), logs.output)
+        self.assertFalse(os.path.exists(os.path.join(self.out_dir, "units.tsv")))
+
     def test_init_existing_units_without_force_leaves_samples_untouched(self):
         units_path = os.path.join(self.out_dir, "units.tsv")
         with open(units_path, "w") as fh:

@@ -531,7 +531,7 @@ class CreateInputFiles(object):
                     raise ValueError("Uneven number of files found:\n{}".format(str(file_dict[sample][files])))
 
         # Every sample found must be in --data-json, also the ones --min-file-size excludes below
-        if data_json:
+        if self.data_json:
             check_samples_in_data_json(file_dict, data_json, self.data_json)
         samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)
         units_file_name = _output_path(self.outdir, "units", self.post_file_modifier)
@@ -892,7 +892,7 @@ class CreateLongReadInputFiles(object):
             rg_dicts.append(extract_bam_information(bam_file, self.default_barcode, self.platform))
 
         # Every sample found must be in --data-json, also the ones --min-file-size excludes below
-        if data_json:
+        if self.data_json:
             check_samples_in_data_json([rg_dict["sample"] for rg_dict in rg_dicts], data_json, self.data_json)
         samples_file_name = _output_path(self.outdir, "samples", self.post_file_modifier)
         units_file_name = _output_path(self.outdir, "units", self.post_file_modifier)

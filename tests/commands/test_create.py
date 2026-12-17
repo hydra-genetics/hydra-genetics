@@ -1,6 +1,7 @@
 import unittest
 import os
 import gzip
+import json
 import shutil
 import tempfile
 import pandas as pd
@@ -71,6 +72,86 @@ class TestCreateInputFiles(unittest.TestCase):
                         self._run(**kwargs)
                 self.assertNotEqual(cm.exception.code, 0)
                 self.assertFalse(os.path.exists(os.path.join(self.out_dir, "samples.tsv")))
+
+    def _data_json_args(self, samples):
+        """Write --data-json/--data-columns files, return them as CreateInputFiles kwargs."""
+        data_json = os.path.join(self.test_dir, "data.json")
+        data_columns = os.path.join(self.test_dir, "columns.json")
+        with open(data_json, "w") as fh:
+            json.dump({"samples": {sample: {"settings": settings} for sample, settings in samples.items()}}, fh)
+        with open(data_columns, "w") as fh:
+            json.dump({"samples": ["samples.{SAMPLE}.settings.tumor_content:1.0"],
+                       "units": ["samples.{SAMPLE}.settings.type:N", "samples.{SAMPLE}.settings.kit:NA"]}, fh)
+        return {"data_json": data_json, "data_columns": data_columns}
+
+    def _write_old_outputs(self, names=("samples.tsv", "units.tsv")):
+        for name in names:
+            with open(os.path.join(self.out_dir, name), "w") as fh:
+                fh.write("old " + name)
+
+    def _assert_old_outputs(self, names=("samples.tsv", "units.tsv")):
+        for name in names:
+            with open(os.path.join(self.out_dir, name)) as fh:
+                self.assertEqual(fh.read(), "old " + name)
+
+    def test_init_data_json_columns(self):
+        samples = {"SAMPLEA": {"tumor_content": 0.4, "type": "T", "kit": "K1"},
+                   "SAMPLEB": {"type": "R"},
+                   "SAMPLETINY": {}}
+        self._run(**self._data_json_args(samples))
+
+        samples_df = pd.read_csv(os.path.join(self.out_dir, "samples.tsv"), sep="\t").set_index("sample")
+        self.assertEqual(samples_df["tumor_content"].to_dict(), {"SAMPLEA": 0.4, "SAMPLEB": 1.0, "SAMPLETINY": 1.0})
+        units_df = pd.read_csv(os.path.join(self.out_dir, "units.tsv"), sep="\t",
+                               keep_default_na=False).set_index("sample")
+        self.assertEqual(list(units_df.columns)[-2:], ["adapter", "kit"])
+        self.assertEqual(units_df["type"].to_dict(), {"SAMPLEA": "T", "SAMPLEB": "R", "SAMPLETINY": "N"})
+        self.assertEqual(units_df["kit"].to_dict(), {"SAMPLEA": "K1", "SAMPLEB": "NA", "SAMPLETINY": "NA"})
+
+    def test_init_sample_missing_from_data_json(self):
+        # SAMPLETINY would be dropped by --min-file-size, but every sample found must be in the JSON
+        self._write_old_outputs()
+        with self.assertLogs("hydra_genetics.commands.create", level="ERROR") as logs:
+            with self.assertRaises(SystemExit) as cm:
+                self._run(force=True, min_file_size=10000, **self._data_json_args({"SAMPLEA": {}, "SAMPLEB": {}}))
+        self.assertNotEqual(cm.exception.code, 0)
+        self.assertTrue(any("SAMPLETINY" in line for line in logs.output), logs.output)
+        self._assert_old_outputs()
+        self.assertFalse(os.path.exists(os.path.join(self.out_dir, "excluded_samples_mqc.tsv")))
+
+    def test_init_empty_data_json(self):
+        kwargs = self._data_json_args({})
+        with open(kwargs["data_json"], "w") as fh:
+            json.dump({}, fh)
+        self._write_old_outputs()
+        with self.assertLogs("hydra_genetics.commands.create", level="ERROR") as logs:
+            with self.assertRaises(SystemExit):
+                self._run(force=True, **kwargs)
+        self.assertTrue(any("SAMPLEA, SAMPLEB, SAMPLETINY" in line for line in logs.output), logs.output)
+        self._assert_old_outputs()
+
+    def test_init_existing_units_without_force_leaves_samples_untouched(self):
+        self._write_old_outputs(["units.tsv"])
+        with self.assertRaises(SystemExit):
+            self._run(min_file_size=10000)
+        self._assert_old_outputs(["units.tsv"])
+        for name in ["samples.tsv", "excluded_samples_mqc.tsv"]:
+            self.assertFalse(os.path.exists(os.path.join(self.out_dir, name)), name)
+
+    def test_init_incorrect_number_of_fastq_files_leaves_outputs_untouched(self):
+        # R1 and R2 of SAMPLEODD claim different lanes, so each lane gets a single fastq file
+        src = os.path.join(self.src_fastq_dir, "HD827sonic_testing1_S1_R1.fastq.gz")
+        with gzip.open(src, "rt") as fh_in:
+            first_read = "".join(fh_in.readline() for _ in range(4))
+        for read, lane in [("R1", "1"), ("R2", "2")]:
+            header_fields = first_read.split(":")
+            header_fields[3] = lane
+            with gzip.open(os.path.join(self.fastq_dir, "SAMPLEODD_{}.fastq.gz".format(read)), "wt") as fh_out:
+                fh_out.write(":".join(header_fields))
+        self._write_old_outputs()
+        with self.assertRaisesRegex(ValueError, "Incorrect number of fastq-files"):
+            self._run(force=True)
+        self._assert_old_outputs()
 
     def test_init_without_min_file_size_keeps_all_samples(self):
         self._run()

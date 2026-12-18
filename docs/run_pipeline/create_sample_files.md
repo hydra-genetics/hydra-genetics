@@ -32,7 +32,7 @@ hydra-genetics create-input-files -d path/to/fastq-files/ -p Illumina
 | --nreads INTEGER | Number of reads that will be used to generate consensus barcode. |
 | --every INTEGER | Select every N reads for validation. |
 | --min-file-size INTEGER | Minimum total input file size on disk, in bytes, summed per sample (compressed fastq.gz files for Illumina, BAM files for `--platform PACBIO`/`ONT`) for a sample to be included. Samples below this are left out of `samples.tsv`/`units.tsv` and instead reported in `excluded_samples_mqc.tsv` (see below). Default: disabled. |
-| --help | Show help message and exit. |
+| -h, --help | Show help message and exit. |
 
 ## Adding columns from a JSON file
 `--data-json` and `--data-columns` add per-sample information, for example from a LIMS export, as columns in

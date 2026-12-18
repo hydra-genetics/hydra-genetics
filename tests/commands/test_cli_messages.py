@@ -34,6 +34,25 @@ class TestCliMessages(unittest.TestCase):
                 self.assertEqual(result.exit_code, 0, result.output)
                 self.assertIn(hydra_genetics.__version__, result.output)
 
+    def test_short_help_flag(self):
+        commands = [
+            [],
+            ["create-pipeline"],
+            ["create-rule"],
+            ["create-input-files"],
+            ["references"],
+            ["references", "validate"],
+            ["references", "download"],
+            ["prepare-environment"],
+            ["prepare-environment", "container-path-update"],
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                result = self.invoke(*command, "-h")
+                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertIn("Usage:", result.output)
+                self.assertIn("-h, --help", result.output)
+
     def test_create_pipeline_reports_success(self):
         result = self.create_pipeline()
         self.assertEqual(result.exit_code, 0, result.output)

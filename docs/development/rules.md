@@ -18,7 +18,7 @@ hydra-genetics create-rule -c picard_mark_duplicates -t picard -m alignment -a m
 | -e, --email TEXT | E-mail(s) of the main author(s) [required] |
 | -o, --outdir TEXT | Output directory for where module is located (default: current dir) |
 | --script | Create a rule that runs a Python script, see [Script rules](#script-rules) |
-| --help | Show help message |
+| -h, --help | Show help message |
 
 ### Script rules
 With `--script` the rule runs `workflow/scripts/<command>.py` through `script:` instead of a wrapper. The rule is named

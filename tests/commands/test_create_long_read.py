@@ -352,6 +352,54 @@ class TestCreateLongReadInputFiles(unittest.TestCase):
             self.assertEqual(row["kit"], expected.get("kit", "NA"))
             self.assertEqual(row["adapter"], expected.get("adapter", "AAAA"))
 
+    def test_init_sample_missing_from_data_json(self):
+        bam_dir = os.path.join(self.test_dir, "pacbio_missing")
+        os.makedirs(bam_dir)
+        for file_name in ["m84010_220919_232145_s1.hifi_reads.bam",   # HG004
+                          "m84010_220919_235306_s2.hifi_reads.bam",   # HG003
+                          "m84011_220902_175841_s1.hifi_reads.bam"]:  # HG002
+            shutil.copy(os.path.join(self.src_pacbio_bam_dir, file_name), bam_dir)
+        for name in ["samples.tsv", "units.tsv"]:
+            with open(os.path.join(self.out_dir, name), "w") as fh:
+                fh.write("old " + name)
+
+        with self.assertLogs("hydra_genetics.commands.create", level="ERROR") as logs:
+            with self.assertRaises(SystemExit) as cm:
+                CreateLongReadInputFiles(directory=[bam_dir], outdir=self.out_dir, platform="PACBIO", force=True,
+                                         min_file_size=1,
+                                         **self._data_json_args({"HG003": {}}, ["type:N"])).init()
+        self.assertNotEqual(cm.exception.code, 0)
+        error = "\n".join(logs.output)
+        self.assertIn("HG002", error)
+        self.assertIn("HG004", error)
+        for name in ["samples.tsv", "units.tsv"]:
+            with open(os.path.join(self.out_dir, name)) as fh:
+                self.assertEqual(fh.read(), "old " + name)
+        self.assertFalse(os.path.exists(os.path.join(self.out_dir, "excluded_samples_mqc.tsv")))
+
+    def test_init_empty_data_json(self):
+        kwargs = self._data_json_args({}, ["type:N"])
+        with open(kwargs["data_json"], "w") as fh:
+            json.dump({}, fh)
+        with self.assertLogs("hydra_genetics.commands.create", level="ERROR") as logs:
+            with self.assertRaises(SystemExit):
+                CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir, platform="PACBIO",
+                                         **kwargs).init()
+        self.assertTrue(any("HG004" in line for line in logs.output), logs.output)
+        self.assertFalse(os.path.exists(os.path.join(self.out_dir, "units.tsv")))
+
+    def test_init_existing_units_without_force_leaves_samples_untouched(self):
+        units_path = os.path.join(self.out_dir, "units.tsv")
+        with open(units_path, "w") as fh:
+            fh.write("old units.tsv")
+        with self.assertRaises(SystemExit):
+            CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir, platform="PACBIO",
+                                     min_file_size=1).init()
+        with open(units_path) as fh:
+            self.assertEqual(fh.read(), "old units.tsv")
+        for name in ["samples.tsv", "excluded_samples_mqc.tsv"]:
+            self.assertFalse(os.path.exists(os.path.join(self.out_dir, name)), name)
+
     def test_init_data_json_platform_must_match_bam(self):
         creator = CreateLongReadInputFiles(directory=[self.pacbio_test_dir], outdir=self.out_dir, platform="PACBIO",
                                            **self._data_json_args({"HG004": {"platform": "ONT"}}, ["platform:PACBIO"]))

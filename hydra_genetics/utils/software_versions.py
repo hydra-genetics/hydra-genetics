@@ -67,7 +67,8 @@ def _version_directory(directory, date_string):
     """
     if date_string is None:
         date_string = datetime.now().strftime("%Y%m%d")
-    if directory is not None and len(directory) > 0 and len(date_string) > 0:
+    directory = directory or ""
+    if len(directory) > 0 and len(date_string) > 0:
         date_string = f"_{date_string}"
     directory = f"{directory}{date_string}"
     if len(directory) > 0 and not os.path.isdir(directory):

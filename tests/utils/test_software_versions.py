@@ -192,6 +192,11 @@ class TestSoftwareVersionFiles(TempDirTestCase):
         self.assertEqual(touched, os.path.join("versions/software", "softwares_mqc_versions.yaml"))
         self.assertEqual(exported, touched)
 
+    def test_none_directory_writes_to_current_directory(self):
+        touched = software_versions.touch_software_version_file({}, directory=None, date_string="")
+        self.assertEqual(touched, "softwares_mqc_versions.yaml")
+        self.assertFalse(os.path.exists("None"))
+
     def test_export_keeps_mtime_when_versions_are_unchanged(self):
         # an unchanged version file must not make multiqc rerun
         versions = {"common_1.0.1": {"samtools": "1.9"}}

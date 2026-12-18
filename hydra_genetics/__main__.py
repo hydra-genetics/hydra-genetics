@@ -56,7 +56,8 @@ def run():
     cli()
 
 
-@click.group(help="CLI tool to prepare and initialize snakemake projects")
+# help_option_names is inherited by every subcommand and subgroup, so -h works everywhere
+@click.group(help="CLI tool to prepare and initialize snakemake projects", context_settings={"help_option_names": ["-h", "--help"]})
 @click.version_option(hydra_genetics.__version__, "-V", "--version", prog_name="hydra-genetics")
 @click.option("--verbose", is_flag=True, default=False, help="Print verbose output to the console.")
 @click.option("-l", "--log-file", help="Save a verbose log to a file.", metavar="<filename>")

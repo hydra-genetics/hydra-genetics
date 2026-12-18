@@ -21,7 +21,7 @@ hydra-genetics create-pipeline -n new_pipeline_name -d "solid cancer" -a "Your N
 | --no-git | Do not create git repo |
 | -f, --force | Overwrite output directory if it already exists |
 | -o, --outdir TEXT | Output directory for new pipeline (default: pipeline name) |
-| --help | Show help text |
+| -h, --help | Show help text |
 
 After creation, push the new pipeline skeleton to git:
 

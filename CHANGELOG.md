@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.4.0](https://github.com/hydra-genetics/hydra-genetics/compare/v4.3.3...v4.4.0) (2026-12-18)
+
+
+### Features
+
+* **cli:** accept -h as a short alias for --help ([8a740cd](https://github.com/hydra-genetics/hydra-genetics/commit/8a740cd92a1a3cfe7607cfa81c1e472fe6953060))
+* **cli:** accept -h as a short alias for --help ([b00661e](https://github.com/hydra-genetics/hydra-genetics/commit/b00661e2597ab658e89239cca4a9d5976dd4cf59))
+
+
+### Bug Fixes
+
+* **create-input-files:** check samples also when --data-json is an empty object ([e36bade](https://github.com/hydra-genetics/hydra-genetics/commit/e36bade9bb430cf2bd1f8678b43fed6159a96b28)), closes [#474](https://github.com/hydra-genetics/hydra-genetics/issues/474)
+* **create-input-files:** exit with a clear error when a sample is missing from --data-json ([6202b20](https://github.com/hydra-genetics/hydra-genetics/commit/6202b20ff51da199b39675098486e8bb80c45f6a))
+* **create-input-files:** exit with a clear error when a sample is missing from --data-json ([6272c6f](https://github.com/hydra-genetics/hydra-genetics/commit/6272c6fc0997321704fdd6bb6096205b06faed89)), closes [#474](https://github.com/hydra-genetics/hydra-genetics/issues/474)
+* **create-input-files:** never leave a mismatched samples.tsv/units.tsv pair ([fbbccc4](https://github.com/hydra-genetics/hydra-genetics/commit/fbbccc4624bbfbc89c94b850fc0cade2d6d33c7e)), closes [#474](https://github.com/hydra-genetics/hydra-genetics/issues/474)
+* **software-versions:** treat directory=None as the current directory ([a90682d](https://github.com/hydra-genetics/hydra-genetics/commit/a90682d7a27a7441306e9fb3d1f1931ac4efe0e4))
+* **software-versions:** treat directory=None as the current directory ([e681628](https://github.com/hydra-genetics/hydra-genetics/commit/e681628c4dfd19a3b70506994728658d21d0dc39)), closes [#489](https://github.com/hydra-genetics/hydra-genetics/issues/489)
+
 ## [4.3.3](https://github.com/hydra-genetics/hydra-genetics/compare/v4.3.2...v4.3.3) (2026-12-11)
 
 
